@@ -3,9 +3,13 @@
 //  CaptureRingAndCheckmarkView.swift
 //  RecognizeMe
 //
-//  100% clean-room original SwiftUI Canvas + Shape 60-tick green circular progress ring
-//  and animated completion checkmark for Face ID enrollment.
-//  Zero third-party or unlicensed animation code.
+//  100% clean-room original SwiftUI Canvas + Shape 48-tick radial progress ring:
+//    - Radius: 84 pt
+//    - Tick count: 48 evenly spaced fine rounded radial bars
+//    - Tick length: 12 pt, stroke width: 2.5 pt
+//    - Idle state: soft gray-white (alpha ~0.70) around a 60x60 pt Apple blue (#0A84FF) `faceid` icon
+//    - Scanning state: ticks light up clockwise in vibrant Apple green (#30D158)
+//    - Completed state: all 48 ticks glow green with an animated green checkmark
 //
 
 import SwiftUI
@@ -16,8 +20,12 @@ struct CaptureOverlayStageView: View {
     let stage: RingStage
     let fillState: RingFillState
     let showCheckmark: Bool
-    var cutoutDiameter: CGFloat = CaptureConstants.ringCutoutDiameter
+    var cutoutDiameter: CGFloat = 168.0
     var isPreviewBlurred: Bool = false
+    var isIntroMode: Bool = false
+
+    private static let appleBlue = Color(red: 0.039, green: 0.518, blue: 1.0)    // #0A84FF
+    private static let appleGreen = Color(red: 0.188, green: 0.820, blue: 0.345) // #30D158
 
     var body: some View {
         let targetPresentation = RingPresentation.target(
@@ -25,55 +33,49 @@ struct CaptureOverlayStageView: View {
             fillState: fillState,
             cutoutDiameter: cutoutDiameter
         )
-        let ringDiameter = max(140.0, min(cutoutDiameter, 236.0))
-        let checkmarkDiameter = ringDiameter * 0.42
 
         ZStack {
-            // Subtle circular framing vignette while live preview is unblurred.
-            if !isPreviewBlurred {
-                RadialGradient(
-                    stops: [
-                        .init(color: .clear, location: 0.0),
-                        .init(color: .clear, location: 0.72),
-                        .init(color: Color.black.opacity(0.32), location: 1.0),
-                    ],
-                    center: .center,
-                    startRadius: ringDiameter * 0.25,
-                    endRadius: ringDiameter * 0.62
-                )
-                .allowsHitTesting(false)
-            }
-
-            CleanRoomSixtyTickRingView(
-                fillTop: targetPresentation.fillTop,
-                fillRight: targetPresentation.fillRight,
-                fillBottom: targetPresentation.fillBottom,
-                fillLeft: targetPresentation.fillLeft,
-                rotationDegrees: targetPresentation.rotationDegrees,
-                diameter: ringDiameter,
-                isCompleted: showCheckmark
+            CleanRoomFortyEightTickRingView(
+                fillTop: isIntroMode ? 0.0 : targetPresentation.fillTop,
+                fillRight: isIntroMode ? 0.0 : targetPresentation.fillRight,
+                fillBottom: isIntroMode ? 0.0 : targetPresentation.fillBottom,
+                fillLeft: isIntroMode ? 0.0 : targetPresentation.fillLeft,
+                rotationDegrees: isIntroMode ? 0.0 : targetPresentation.rotationDegrees,
+                radius: 84.0,
+                isCompleted: !isIntroMode && showCheckmark
             )
             .animation(CaptureConstants.ringUnifiedAnimation, value: targetPresentation)
+            .animation(.easeInOut(duration: 0.25), value: isIntroMode)
 
-            CaptureCheckmarkView(
-                shouldShow: showCheckmark,
-                diameter: checkmarkDiameter,
-                strokeColor: Color(red: 0.204, green: 0.780, blue: 0.349)
-            )
+            if isIntroMode {
+                Image(systemName: "faceid")
+                    .font(.system(size: 56, weight: .regular))
+                    .foregroundStyle(Self.appleBlue)
+                    .frame(width: 60, height: 60)
+                    .transition(.opacity.combined(with: .scale(scale: 0.86)))
+            }
+
+            if !isIntroMode {
+                CaptureCheckmarkView(
+                    shouldShow: showCheckmark,
+                    diameter: 66.0,
+                    strokeColor: Self.appleGreen
+                )
+            }
         }
         .accessibilityHidden(true)
     }
 }
 
-// MARK: - Clean-Room 60-Tick Green Circular Progress Ring (`Canvas`)
+// MARK: - Clean-Room 48-Tick Radial Progress Ring (`Canvas`)
 
-private struct CleanRoomSixtyTickRingView: View, Animatable {
+private struct CleanRoomFortyEightTickRingView: View, Animatable {
     var fillTop: Double
     var fillRight: Double
     var fillBottom: Double
     var fillLeft: Double
     var rotationDegrees: Double
-    var diameter: CGFloat
+    var radius: CGFloat = 84.0
     var isCompleted: Bool
 
     nonisolated var animatableData: AnimatablePair<
@@ -95,52 +97,50 @@ private struct CleanRoomSixtyTickRingView: View, Animatable {
         }
     }
 
-    private static let tickCount = 60
-    private static let activeGreen = Color(red: 0.204, green: 0.780, blue: 0.349)   // #34C759
-    private static let activeDeepGreen = Color(red: 0.188, green: 0.820, blue: 0.345) // #30D158
+    private static let tickCount = 48
+    private static let tickLength: CGFloat = 12.0
+    private static let tickWidth: CGFloat = 2.5
+    private static let activeGreen = Color(red: 0.188, green: 0.820, blue: 0.345) // #30D158
 
     var body: some View {
-        let canvasSize = diameter + 28.0
+        let canvasSize = (radius + Self.tickLength * 0.5 + 4.0) * 2.0
         Canvas(opaque: false, colorMode: .linear, rendersAsynchronously: false) { context, size in
             let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
-            let baseRadius = min(size.width, size.height) * 0.5 - 12.0
+            let innerRadius = radius - Self.tickLength * 0.5
+            let outerRadiusBase = radius + Self.tickLength * 0.5
             let rotRad = rotationDegrees * .pi / 180.0
+            let style = StrokeStyle(lineWidth: Self.tickWidth, lineCap: .round)
 
             for index in 0..<Self.tickCount {
-                // Distribute 60 ticks clockwise across the 4 cardinal quadrants (15 ticks each).
                 let progress = isCompleted ? 1.0 : tickFillValue(forIndex: index)
                 let angleDeg = (Double(index) * (360.0 / Double(Self.tickCount))) - 90.0
                 let angleRad = angleDeg * .pi / 180.0 + rotRad
 
-                let innerLen: CGFloat = baseRadius - 6.0
-                let outerLen: CGFloat = baseRadius + 4.0 + CGFloat(progress) * 4.5
-                let lineWidth: CGFloat = 2.6 + CGFloat(progress) * 1.1
-
+                let outerRadius = outerRadiusBase + CGFloat(progress) * 1.5
                 let start = CGPoint(
-                    x: center.x + CGFloat(cos(angleRad)) * innerLen,
-                    y: center.y + CGFloat(sin(angleRad)) * innerLen
+                    x: center.x + CGFloat(cos(angleRad)) * innerRadius,
+                    y: center.y + CGFloat(sin(angleRad)) * innerRadius
                 )
                 let end = CGPoint(
-                    x: center.x + CGFloat(cos(angleRad)) * outerLen,
-                    y: center.y + CGFloat(sin(angleRad)) * outerLen
+                    x: center.x + CGFloat(cos(angleRad)) * outerRadius,
+                    y: center.y + CGFloat(sin(angleRad)) * outerRadius
                 )
 
                 var tickPath = Path()
                 tickPath.move(to: start)
                 tickPath.addLine(to: end)
 
-                let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 if progress > 0.02 {
-                    let color = isCompleted ? Self.activeDeepGreen : Self.activeGreen
                     context.stroke(
                         tickPath,
-                        with: .color(color.opacity(0.35 + 0.65 * progress)),
+                        with: .color(Self.activeGreen.opacity(0.45 + 0.55 * progress)),
                         style: style
                     )
                 } else {
+                    // Idle gray-white radial tick at alpha ~0.70 (adapts subtly in light/dark context).
                     context.stroke(
                         tickPath,
-                        with: .color(Color.white.opacity(0.28)),
+                        with: .color(Color.primary.opacity(0.70)),
                         style: style
                     )
                 }
@@ -150,17 +150,17 @@ private struct CleanRoomSixtyTickRingView: View, Animatable {
     }
 
     private func tickFillValue(forIndex index: Int) -> Double {
-        // 0..59 clockwise starting from 12 o'clock (-90°):
-        //   Top:    53..59 and 0..7
-        //   Right:  8..22
-        //   Bottom: 23..37
-        //   Left:   38..52
+        // 48 ticks distributed clockwise across 4 quadrants (12 ticks each):
+        //   Top:    42..47 and 0..5
+        //   Right:  6..17
+        //   Bottom: 18..29
+        //   Left:   30..41
         let segmentFill: Double
-        if index >= 53 || index <= 7 {
+        if index >= 42 || index <= 5 {
             segmentFill = fillTop
-        } else if index <= 22 {
+        } else if index <= 17 {
             segmentFill = fillRight
-        } else if index <= 37 {
+        } else if index <= 29 {
             segmentFill = fillBottom
         } else {
             segmentFill = fillLeft
@@ -173,8 +173,8 @@ private struct CleanRoomSixtyTickRingView: View, Animatable {
 
 struct CaptureCheckmarkView: View {
     let shouldShow: Bool
-    var diameter: CGFloat = 78.0
-    var strokeColor: Color = Color(red: 0.204, green: 0.780, blue: 0.349)
+    var diameter: CGFloat = 66.0
+    var strokeColor: Color = Color(red: 0.188, green: 0.820, blue: 0.345)
 
     @State private var trimEnd: CGFloat = 0.0
     @State private var opacity: Double = 0.0

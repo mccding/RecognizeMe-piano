@@ -23,6 +23,9 @@ struct NotchCaptureView: View {
     var language: AppLocaleOverride? = nil
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @State private var hasStartedScan: Bool = false
+
+    private static let appleBlue = Color(red: 0.039, green: 0.518, blue: 1.0) // #0A84FF
 
     var body: some View {
         let metrics = coordinator.notchMetrics
@@ -41,87 +44,131 @@ struct NotchCaptureView: View {
             bottomCornerRadius: currentBottomCorner
         )
 
-        // Centered native rounded-rectangle enrollment sheet (zero top-bezel black notch ears).
+        let isIntroMode = !hasStartedScan && coordinator.phase != .saved
+        let shouldBlurPreview = (coordinator.phase == .saved)
+        let cameraCircleDiameter: CGFloat = 148.0
+
+        // Centered 440x380 pt adaptive frosted glass Face ID enrollment sheet (r = 24 pt).
         ZStack(alignment: .center) {
             panelShape
                 .fill(.regularMaterial)
                 .overlay(
                     panelShape
-                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.0)
+                        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.9)
                 )
                 .shadow(
-                    color: Color.black.opacity(expanded ? 0.34 : 0.0),
+                    color: Color.black.opacity(expanded ? 0.36 : 0.0),
                     radius: 26,
                     x: 0,
                     y: 12
                 )
 
-            // Capture content centered cleanly inside the rounded enrollment sheet.
             VStack(spacing: 0) {
-                Spacer()
-                    .frame(height: metrics.topCameraClearance)
+                Spacer(minLength: 22)
 
-                // 1. Rounded-square live camera preview + clean-room 60-tick green progress ring + checkmark.
+                // 1. 48-tick radial ring (radius 84 pt) with blue Face ID icon (intro) or circular live camera (scanning).
                 ZStack {
-                    let shouldBlurPreview = (coordinator.phase == .saved)
+                    if !isIntroMode {
+                        let showingLiveVideo = (coordinator.previewLayer != nil && coordinator.hasLiveCameraFrame)
 
-                    let showingLiveVideo = (coordinator.previewLayer != nil && coordinator.hasLiveCameraFrame)
+                        ZStack {
+                            if !showingLiveVideo {
+                                WarmupPreviewBackdrop(isBlurred: shouldBlurPreview)
+                            }
 
-                    if !showingLiveVideo {
-                        WarmupPreviewBackdrop(isBlurred: shouldBlurPreview)
-                        .transition(.opacity)
-                        .animation(.easeOut(duration: 0.22), value: showingLiveVideo)
+                            if let previewLayer = coordinator.previewLayer {
+                                VideoPreviewHostView(
+                                    previewLayer: previewLayer,
+                                    followDriver: coordinator.previewFollowDriver,
+                                    zoomScale: 1.0,
+                                    cornerRadius: cameraCircleDiameter * 0.5,
+                                    reduceMotion: accessibilityReduceMotion,
+                                    isBlurred: shouldBlurPreview
+                                )
+                                .opacity(coordinator.hasLiveCameraFrame ? 1.0 : 0.0)
+                                .animation(.easeOut(duration: 0.22), value: coordinator.hasLiveCameraFrame)
+                            }
+                        }
+                        .frame(width: cameraCircleDiameter, height: cameraCircleDiameter)
+                        .clipShape(Circle())
+                        .transition(.opacity.combined(with: .scale(scale: 0.90)))
                     }
 
-                    if let previewLayer = coordinator.previewLayer {
-                        VideoPreviewHostView(
-                            previewLayer: previewLayer,
-                            followDriver: coordinator.previewFollowDriver,
-                            zoomScale: 1.0,
-                            cornerRadius: metrics.previewCornerRadius,
-                            reduceMotion: accessibilityReduceMotion,
-                            isBlurred: shouldBlurPreview
-                        )
-                        .opacity(coordinator.hasLiveCameraFrame ? 1.0 : 0.0)
-                        .animation(.easeOut(duration: 0.20), value: coordinator.hasLiveCameraFrame)
-                    }
-
-                    // Unified `RingPresentation`-driven cutout veil + Liquid Glass ring + checkmark.
                     CaptureOverlayStageView(
                         stage: coordinator.ringStage,
                         fillState: coordinator.fillState,
                         showCheckmark: coordinator.showCheckmark,
-                        cutoutDiameter: CaptureConstants.ringCutoutDiameter,
-                        isPreviewBlurred: shouldBlurPreview
+                        cutoutDiameter: 168.0,
+                        isPreviewBlurred: shouldBlurPreview,
+                        isIntroMode: isIntroMode
                     )
                 }
                 .frame(width: metrics.previewSize, height: metrics.previewSize)
-                .clipShape(RoundedRectangle(cornerRadius: metrics.previewCornerRadius, style: .continuous))
-                .overlay(alignment: .topTrailing) {
-                    if contentVisible && coordinator.phase != .saved && !coordinator.isCancellingCapture {
-                        NotchCancelButton(
-                            helpText: CaptureStrings.cancelButtonTitle(language: language),
-                            action: {
-                                coordinator.cancelCapture(source: "notch_close_button")
-                            }
-                        )
-                        .padding(10)
+
+                Spacer(minLength: 12)
+
+                // 2. Centered title + concise 3-line instruction caption.
+                if isIntroMode {
+                    VStack(spacing: 7) {
+                        Text(L10n.string("enroll.sheet.introTitle", localeOverride: language))
+                            .font(.system(size: 16.5, weight: .bold))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.center)
+
+                        Text(L10n.string("enroll.sheet.introMessage", localeOverride: language))
+                            .font(.system(size: 12.0, weight: .regular))
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(2.0)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: 348)
                     }
+                    .transition(.opacity)
+                } else {
+                    NotchGuidanceTextView(
+                        content: coordinator.resolvedGuidance(language: language)
+                    )
+                    .frame(maxWidth: 348, minHeight: 54)
+                    .transition(.opacity)
                 }
-                .overlay(
-                    RoundedRectangle(cornerRadius: metrics.previewCornerRadius, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 0.75)
-                        .allowsHitTesting(false)
-                )
 
-                // 2. Guidance / feedback text centered directly below the rounded square inside the black panel.
-                NotchGuidanceTextView(
-                    content: coordinator.resolvedGuidance(language: language)
-                )
-                .frame(width: metrics.previewSize, height: metrics.guidanceAreaHeight)
-                .padding(.top, 14)
+                Spacer(minLength: 14)
 
-                Spacer(minLength: 0)
+                // 3. Bottom capsule buttons: gray "Cancel" + blue "Start" (intro) or single "Cancel" (scanning).
+                if coordinator.phase != .saved && !coordinator.isCancellingCapture {
+                    HStack(spacing: 12) {
+                        Button {
+                            coordinator.cancelCapture(source: "sheet_cancel_button")
+                        } label: {
+                            Text(L10n.string("pane.dialog.cancelButton", localeOverride: language))
+                                .font(.system(size: 13, weight: .medium))
+                                .frame(minWidth: 96, minHeight: 28)
+                        }
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        .controlSize(.large)
+
+                        if isIntroMode {
+                            Button {
+                                withAnimation(.easeInOut(duration: 0.28)) {
+                                    hasStartedScan = true
+                                }
+                            } label: {
+                                Text(L10n.string("enroll.sheet.startButton", localeOverride: language))
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .frame(minWidth: 96, minHeight: 28)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .buttonBorderShape(.capsule)
+                            .tint(Self.appleBlue)
+                            .controlSize(.large)
+                        }
+                    }
+                    .padding(.bottom, 20)
+                } else {
+                    Spacer()
+                        .frame(height: 48)
+                }
             }
             .frame(width: metrics.expandedBodyWidth, height: metrics.expandedHeight, alignment: .center)
             .opacity(contentVisible ? 1.0 : 0.0)
@@ -133,11 +180,10 @@ struct NotchCaptureView: View {
             height: metrics.panelWindowFrame.height,
             alignment: .center
         )
-        .environment(\.colorScheme, .dark)
         .animation(
             expanded
-                ? .spring(duration: 0.44, bounce: 0.0)
-                : .spring(duration: 0.34, bounce: 0.0),
+                ? .spring(duration: 0.40, bounce: 0.0)
+                : .spring(duration: 0.30, bounce: 0.0),
             value: expanded
         )
         .animation(
@@ -146,6 +192,7 @@ struct NotchCaptureView: View {
                 : .easeIn(duration: 0.14),
             value: contentVisible
         )
+        .animation(.easeInOut(duration: 0.26), value: isIntroMode)
     }
 }
 
@@ -545,7 +592,7 @@ private struct NotchGuidanceTextView: View {
             if let title = content.title {
                 Text(title)
                     .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.96))
+                    .foregroundStyle(.primary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -554,10 +601,10 @@ private struct NotchGuidanceTextView: View {
             if let subtitle = content.subtitle {
                 Text(subtitle)
                     .font(.system(
-                        size: content.title == nil ? 14.0 : 12.5,
+                        size: content.title == nil ? 13.5 : 12.0,
                         weight: content.title == nil ? .medium : .regular
                     ))
-                    .foregroundStyle(Color.white.opacity(content.title == nil ? 0.92 : 0.68))
+                    .foregroundStyle(content.title == nil ? .primary : .secondary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)

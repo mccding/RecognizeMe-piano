@@ -3,7 +3,8 @@
 //  NotchScreenGeometry.swift
 //  RecognizeMe
 //
-//  Computes centered native sheet geometry on the active display (no top-edge notch ears).
+//  Computes centered frosted modal sheet geometry (440x380 pt, r = 24 pt) matching
+//  the native macOS Face ID enrollment dialog layout.
 //
 
 import AppKit
@@ -45,25 +46,19 @@ struct NotchPanelMetrics: Equatable, Sendable {
             ?? NSScreen.screens.first
         let screenFrame = targetScreen?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
 
-        let expandedBodyWidth: CGFloat = 348.0
+        let expandedBodyWidth: CGFloat = 440.0
+        let expandedHeight: CGFloat = 380.0
         let expandedEarRadius: CGFloat = 0.0
-        let expandedBottomCornerRadius: CGFloat = 28.0
+        let expandedBottomCornerRadius: CGFloat = 24.0
 
-        let previewSize: CGFloat = 264.0
-        let previewCornerRadius: CGFloat = 24.0
-        let topCameraClearance: CGFloat = 26.0
-        let previewToTextSpacing: CGFloat = 16.0
-        let guidanceAreaHeight: CGFloat = 72.0
-        let bottomPadding: CGFloat = 24.0
+        // 48-tick ring has radius ~84 pt (outer ~180 pt); circular preview nests cleanly inside.
+        let previewSize: CGFloat = 188.0
+        let previewCornerRadius: CGFloat = 94.0
+        let topCameraClearance: CGFloat = 34.0
+        let guidanceAreaHeight: CGFloat = 86.0
 
-        let expandedHeight = topCameraClearance
-            + previewSize
-            + previewToTextSpacing
-            + guidanceAreaHeight
-            + bottomPadding
-
-        let shadowHorizontalPadding: CGFloat = 32.0
-        let shadowBottomPadding: CGFloat = 32.0
+        let shadowHorizontalPadding: CGFloat = 34.0
+        let shadowBottomPadding: CGFloat = 34.0
 
         let windowWidth = expandedBodyWidth + shadowHorizontalPadding * 2.0
         let windowHeight = expandedHeight + shadowBottomPadding * 2.0
@@ -73,8 +68,8 @@ struct NotchPanelMetrics: Equatable, Sendable {
         return NotchPanelMetrics(
             anchorKind: .topEdgeFallback,
             screenFrame: screenFrame,
-            collapsedWidth: expandedBodyWidth * 0.88,
-            collapsedHeight: expandedHeight * 0.88,
+            collapsedWidth: expandedBodyWidth * 0.94,
+            collapsedHeight: expandedHeight * 0.94,
             collapsedBottomCornerRadius: 24.0,
             collapsedEarRadius: 0.0,
             expandedBodyWidth: expandedBodyWidth,

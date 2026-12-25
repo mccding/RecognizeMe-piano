@@ -10046,6 +10046,741 @@
         }
       }
     },
+    "enroll.sheet.introMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richten Sie Ihr Gesicht gerade zum Bildschirm aus.\nNach „Start“ erscheint die Frontkamera-Vorschau;\ndrehen Sie den Kopf langsam entlang des Rings."
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coloca tu rostro frente a la pantalla.\nPulsa Iniciar para abrir la vista previa frontal\ny gira lentamente la cabeza siguiendo el anillo."
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Placez votre visage face à l’écran.\nCliquez sur Démarrer pour afficher la caméra frontale,\npuis tournez lentement la tête le long de l’anneau."
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posiziona il viso di fronte allo schermo.\nFai clic su Inizia per aprire la fotocamera frontale\ne ruota lentamente la testa seguendo l’anello."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面に正面を向け、自然な距離を保ってください。\n「開始」を押すとフロントカメラのプレビューが表示されるので、\nリングに沿ってゆっくり頭を動かして登録します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 정면을 바라보고 자연스러운 거리를 유지하세요.\n시작을 누르면 전면 카메라 화면이 표시되며,\n링 방향에 따라 고개를 천천히 돌려 등록을 완료하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posicione o rosto de frente para a tela.\nClique em Iniciar para abrir a câmera frontal\ne gire lentamente a cabeça acompanhando o anel."
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posicione o rosto em frente ao ecrã.\nClique em Iniciar para abrir a câmara frontal\ne rode lentamente a cabeça seguindo o anel."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Расположите лицо прямо перед экраном.\nНажмите «Начать», чтобы открыть предпросмотр камеры,\nзатем медленно поворачивайте голову вдоль кольца."
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先正對螢幕，保持自然距離。\n按一下「開始」後將顯示前置相機即時畫面，\n請沿圓環方向緩慢轉動頭部以完成登記。"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先正对屏幕，保持自然距离。\n点击“开始”后将显示前置摄像头实时画面，\n请沿圆环方向缓慢转动头部以完成面容录入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先正對螢幕，保持自然距離。\n按一下「開始」後將顯示前置相機即時畫面，\n請沿圓環方向緩慢轉動頭部以完成登記。"
+          }
+        }
+      }
+    },
+    "enroll.sheet.introTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعداد بصمة الوجه"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura Face ID"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavit Face ID"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indstil Face ID"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID einrichten"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Διαμόρφωση Face ID"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Face ID"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Face ID"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Face ID"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar Face ID"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Face ID"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ota Face ID käyttöön"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurer Face ID"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set Up Face ID"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "הגדרת Face ID"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID सेट अप करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Podesi Face ID"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID beállítása"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atur Face ID"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configura Face ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID を設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID 설정"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sediakan Face ID"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konfigurer Face ID"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configureer Face ID"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skonfiguruj Face ID"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar Face ID"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurar Face ID"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurați Face ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настроить Face ID"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastaviť Face ID"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nastavi Face ID"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ställ in Face ID"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตั้งค่า Face ID"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID’yi Ayarla"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштувати Face ID"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thiết lập Face ID"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 Face ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置面容 ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定 Face ID"
+          }
+        }
+      }
+    },
+    "enroll.sheet.startButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بدء"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inicia"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spustit"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Έναρξη"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aloita"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Démarrer"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "התחל"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "शुरू करें"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Započni"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kezdés"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mulai"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inizia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mula"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rozpocznij"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iniciar"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Începeți"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начать"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spustiť"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Začni"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starta"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เริ่ม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başlat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Почати"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開始"
+          }
+        }
+      }
+    },
     "enroll.timeout.fewerAnglesButton": {
       "extractionState": "manual",
       "localizations": {
@@ -26951,251 +27686,6 @@
         }
       }
     },
-    "pane.face.addFace": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إضافة وجه"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afegeix una cara"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Přidat tvář"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tilføj ansigt"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesicht hinzufügen"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Προσθήκη προσώπου"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Face"
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Face"
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add Face"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Añadir rostro"
-          }
-        },
-        "es-419": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Agregar rostro"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lisää kasvot"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un visage"
-          }
-        },
-        "fr-CA": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajouter un visage"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הוספת פנים"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "चेहरा जोड़ें"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj lice"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arc hozzáadása"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tambah Wajah"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi volto"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "顔を追加"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "얼굴 추가"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tambah Muka"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Legg til ansikt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voeg gezicht toe"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj twarz"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar Rosto"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adicionar rosto"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Adăugați un chip"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Добавить лицо"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pridať tvár"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dodaj obraz"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lägg till ansikte"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "เพิ่มใบหน้า"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yüz Ekle"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Додати обличчя"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thêm khuôn mặt"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入面孔"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加人脸"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加入臉孔"
-          }
-        }
-      }
-    },
     "pane.face.alternateAppearanceAction": {
       "extractionState": "manual",
       "localizations": {
@@ -29887,6 +30377,251 @@
           "stringUnit": {
             "state": "translated",
             "value": "在登入時自動打開 RecognizeMe"
+          }
+        }
+      }
+    },
+    "pane.face.notSetUp": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم إعداد بصمة الوجه"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no està configurat"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID není nastaveno"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID er ikke indstillet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ist nicht eingerichtet"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Face ID δεν έχει διαμορφωθεί"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is not set up"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is not set up"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is not set up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID no está configurado"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is not set up"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID:tä ei ole otettu käyttöön"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID n’est pas configuré"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is not set up"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID אינו מוגדר"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID सेट अप नहीं है"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID nije podešen"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Face ID nincs beállítva"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID belum diatur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID non è configurato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID は設定されていません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID가 설정되지 않음"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID belum disediakan"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID er ikke konfigurert"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is niet ingesteld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID nie jest skonfigurowane"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Face ID não está configurado"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Face ID não está configurado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID nu este configurat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID не настроен"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID nie je nastavené"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ni nastavljen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID har inte ställts in"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ยังไม่ได้ตั้งค่า Face ID"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ayarlanmadı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID не налаштовано"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa thiết lập Face ID"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未設定 Face ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有设置面容 ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未設定 Face ID"
           }
         }
       }
@@ -33076,492 +33811,247 @@
         }
       }
     },
-    "pane.face.sectionTitle": {
+    "pane.face.setUpButtonEllipsis": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "التعرف على الوجه"
+            "value": "إعداد بصمة الوجه…"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconeixement facial"
+            "value": "Configura Face ID…"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rozpoznávání tváře"
+            "value": "Nastavit Face ID…"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ansigtsgenkendelse"
+            "value": "Indstil Face ID…"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesichtserkennung"
+            "value": "Face ID einrichten…"
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Αναγνώριση προσώπου"
+            "value": "Διαμόρφωση Face ID…"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face Recognition"
+            "value": "Set Up Face ID…"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face Recognition"
+            "value": "Set Up Face ID…"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face Recognition"
+            "value": "Set Up Face ID…"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconocimiento facial"
+            "value": "Configurar Face ID…"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconocimiento facial"
+            "value": "Set Up Face ID…"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kasvojentunnistus"
+            "value": "Ota Face ID käyttöön…"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconnaissance faciale"
+            "value": "Configurer Face ID…"
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconnaissance faciale"
+            "value": "Set Up Face ID…"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "זיהוי פנים"
+            "value": "הגדרת Face ID…"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "चेहरे की पहचान"
+            "value": "Face ID सेट अप करें…"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepoznavanje lica"
+            "value": "Podesi Face ID…"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arcfelismerés"
+            "value": "Face ID beállítása…"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pengenalan Wajah"
+            "value": "Atur Face ID…"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Riconoscimento del volto"
+            "value": "Configura Face ID…"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "顔認識"
+            "value": "Face ID を設定…"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "얼굴 인식"
+            "value": "Face ID 설정…"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pengecaman Muka"
+            "value": "Sediakan Face ID…"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ansiktsgjenkjenning"
+            "value": "Konfigurer Face ID…"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gezichtsherkenning"
+            "value": "Configureer Face ID…"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rozpoznawanie twarzy"
+            "value": "Skonfiguruj Face ID…"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconhecimento Facial"
+            "value": "Configurar Face ID…"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconhecimento facial"
+            "value": "Configurar Face ID…"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recunoaștere facială"
+            "value": "Configurați Face ID…"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Распознавание лица"
+            "value": "Настроить Face ID…"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rozpoznávanie tváre"
+            "value": "Nastaviť Face ID…"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepoznavanje obraza"
+            "value": "Nastavi Face ID…"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ansiktsigenkänning"
+            "value": "Ställ in Face ID…"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "การจำใบหน้า"
+            "value": "ตั้งค่า Face ID…"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yüz Tanıma"
+            "value": "Face ID’yi Ayarla…"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Розпізнавання обличчя"
+            "value": "Налаштувати Face ID…"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nhận diện khuôn mặt"
+            "value": "Thiết lập Face ID…"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "面部識別"
+            "value": "設定 Face ID…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "面容识别"
+            "value": "设置面容 ID…"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "臉部辨識"
-          }
-        }
-      }
-    },
-    "pane.face.setUpAction": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إعداد بصمة الوجه"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configura Face ID"
-          }
-        },
-        "cs": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastavit Face ID"
-          }
-        },
-        "da": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Indstil Face ID"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID einrichten"
-          }
-        },
-        "el": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Διαμόρφωση Face ID"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set Up Face ID"
-          }
-        },
-        "en-AU": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set Up Face ID"
-          }
-        },
-        "en-GB": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set Up Face ID"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurar Face ID"
-          }
-        },
-        "es-419": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set Up Face ID"
-          }
-        },
-        "fi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ota Face ID käyttöön"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurer Face ID"
-          }
-        },
-        "fr-CA": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set Up Face ID"
-          }
-        },
-        "he": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "הגדרת Face ID"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID सेट अप करें"
-          }
-        },
-        "hr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Podesi Face ID"
-          }
-        },
-        "hu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID beállítása"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Atur Face ID"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configura Face ID"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID を設定"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID 설정"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sediakan Face ID"
-          }
-        },
-        "nb": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konfigurer Face ID"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configureer Face ID"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skonfiguruj Face ID"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurar Face ID"
-          }
-        },
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurar Face ID"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Configurați Face ID"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настроить Face ID"
-          }
-        },
-        "sk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastaviť Face ID"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nastavi Face ID"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ställ in Face ID"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ตั้งค่า Face ID"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Face ID’yi Ayarla"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Налаштувати Face ID"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Thiết lập Face ID"
-          }
-        },
-        "zh-HK": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定 Face ID"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设置面容 ID"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "設定 Face ID"
+            "value": "設定 Face ID…"
           }
         }
       }
@@ -37002,241 +37492,486 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D-RGB-Frontkamera (PianoCamera) ohne Secure Enclave (SEP) oder Infrarot-TrueDepth-Hardware. Nur zur bequemen Sperrbildschirm-Entsperrung; halten Sie Ihr macOS-Anmeldepasswort stets aktiv."
+            "value": "Entsperren mit der integrierten Frontkamera. Kein SEP oder IR; Anmeldepasswort beibehalten."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cámara frontal RGB 2D (PianoCamera) sin Secure Enclave (SEP) ni hardware infrarrojo TrueDepth. Solo para desbloqueo cómodo de la pantalla bloqueada; mantén siempre activa tu contraseña de macOS."
+            "value": "Desbloquea con la cámara frontal integrada. Sin SEP ni IR; mantén activa tu contraseña."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Caméra frontale RVB 2D (PianoCamera) sans Secure Enclave (SEP) ni capteur infrarouge TrueDepth. Déverrouillage de confort uniquement ; conservez toujours votre mot de passe macOS actif."
+            "value": "Déverrouillage via la caméra frontale intégrée. Sans SEP ni IR ; conservez votre mot de passe."
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fotocamera frontale RGB 2D (PianoCamera) senza Secure Enclave (SEP) né hardware infrarosso TrueDepth. Solo sblocco comodo della schermata di blocco; mantieni sempre attiva la password di macOS."
+            "value": "Sblocca con la fotocamera frontale integrata. Senza SEP né IR; mantieni attiva la password."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB フロントカメラ（PianoCamera）を使用します。Secure Enclave（SEP）や赤外線 TrueDepth は非搭載のため、ロック画面の簡易解除のみに対応します。macOS のログインパスワードは必ず有効にしてください。"
+            "value": "内蔵フロントカメラで簡易ロック解除。SEP と赤外線非搭載のためログインパスワードは維持してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB 전면 카메라(PianoCamera)를 사용하며 Secure Enclave(SEP) 및 적외선 TrueDepth 하드웨어가 없습니다. 잠금 화면 간편 해제 용도로만 사용하며 macOS 로그인 암호를 항상 유지하세요."
+            "value": "내장 전면 카메라로 간편 잠금 해제. SEP 및 적외선 하드웨어가 없으므로 로그인 암호를 유지하세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Câmera frontal RGB 2D (PianoCamera) sem Secure Enclave (SEP) nem hardware infravermelho TrueDepth. Apenas desbloqueio prático da tela bloqueada; mantenha sempre sua senha do macOS ativa."
+            "value": "Desbloqueie com a câmera frontal integrada. Sem SEP nem IR; mantenha sua senha ativa."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Câmara frontal RGB 2D (PianoCamera) sem Secure Enclave (SEP) nem hardware infravermelho TrueDepth. Apenas desbloqueio cómodo do ecrã bloqueado; mantenha sempre a palavra-passe do macOS ativa."
+            "value": "Desbloqueie com a câmara frontal integrada. Sem SEP nem IR; mantenha a palavra-passe ativa."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фронтальная 2D RGB-камера (PianoCamera) без Secure Enclave (SEP) и ИК-датчика TrueDepth. Только для удобной разблокировки экрана; всегда сохраняйте пароль входа macOS."
+            "value": "Разблокировка встроенной фронтальной камерой. Без SEP и ИК; сохраните пароль входа."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active."
+            "value": "Unlock with the built-in front camera. No SEP or IR hardware; keep your login password active."
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 2D RGB 前置鏡頭（PianoCamera），無安全隔離區（SEP）與紅外線原深感硬件；僅供便利鎖定畫面解鎖，請始終保留 macOS 登入密碼。"
+            "value": "使用內建前置相機便利解鎖。無 SEP 與紅外線硬件，請保留登入密碼。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 2D RGB 前置摄像头（PianoCamera），无安全隔区（SEP）与红外原深感硬件；仅作便捷锁屏解锁，请始终保留 macOS 登录密码。"
+            "value": "用内置前置摄像头便利解锁。无 SEP 与红外硬件，请保留登录密码。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用 2D RGB 前置鏡頭（PianoCamera），無安全隔離區（SEP）與紅外線原深感硬體；僅供便利鎖定畫面解鎖，請始終保留 macOS 登入密碼。"
+            "value": "使用內建前置相機便利解鎖。無 SEP 與紅外線硬體，請保留登入密碼。"
+          }
+        }
+      }
+    },
+    "pane.header.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بصمة الوجه"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面容 ID"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID"
           }
         }
       }

@@ -15,6 +15,7 @@
 
 import AppKit
 import CoreServices
+import Darwin
 import Foundation
 import SwiftUI
 import UniformTypeIdentifiers
@@ -179,6 +180,12 @@ private nonisolated struct AgentLaunchOptions: Sendable {
 struct RecognizeMeApp: App {
     @NSApplicationDelegateAdaptor(RecognizeMeAppDelegate.self) private var appDelegate
 
+    init() {
+        // Disable Metal DAG compilation for CIKL kernels before any CoreImage/Metal
+        // context is created (required for NativeAdrenoMetalV2 compatibility).
+        setenv("CI_USE_MTL_DAG_FOR_CIKL_SRC", "0", 1)
+    }
+
     var body: some Scene {
         Settings {
             EmptyView()
@@ -218,6 +225,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setenv("CI_USE_MTL_DAG_FOR_CIKL_SRC", "0", 1)
         // Accessory (no Dock icon) policy even if launched directly via executable binary.
         NSApp.setActivationPolicy(.accessory)
         installMinimalMainMenu()

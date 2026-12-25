@@ -4,8 +4,9 @@
 //  RecognizeMe
 //
 //  Shared non-isolated serial `AVAudioPlayer` playback backend (`QueuedAudioEffectBackend`)
-//  plus Lock-Screen Notch Island audio feedback (`LockScreenSoundFeedback`):
-//    - Success: bundled `Resources/Sounds/unlock.caf` (falls back to system `unlock.aif` if missing).
+//  plus Lock-Screen audio feedback (`LockScreenSoundFeedback`):
+//    - Success: optional SIP-protected macOS system sound fallback only (upstream proprietary
+//      audio asset removed from this fork).
 //    - Failure: silent by default (visual shake only); optional tone `1162` via `RECOGNIZEME_ENABLE_FAILURE_1162=1`.
 //
 //  All `AVAudioPlayer` setup, `prepareToPlay()`, and CoreAudio HAL playback run strictly on
@@ -115,38 +116,10 @@ final class LockScreenSoundFeedback {
     /// Failure tone `1162` is disabled by default; opt in via `RECOGNIZEME_ENABLE_FAILURE_1162=1`.
     let enablesFailureTone1162: Bool
 
-    /// Resolves the active unlock audio asset URL (prefers bundled `unlock.caf`).
+    /// Resolves an optional SIP-protected macOS system unlock sound URL.
+    /// Upstream proprietary bundled audio assets have been removed from this fork.
     nonisolated static func resolveUnlockSoundURL() -> URL? {
         let fm = FileManager.default
-
-        #if DEBUG
-        // 1. Explicit environment override (Debug / test harnesses only).
-        if let envDir = ProcessInfo.processInfo.environment["RECOGNIZEME_SOUNDS_DIR"], !envDir.isEmpty {
-            let candidate = URL(fileURLWithPath: envDir, isDirectory: true).appendingPathComponent("unlock.caf")
-            if fm.fileExists(atPath: candidate.path) { return candidate }
-        }
-        #endif
-
-        // 2. App bundle `Contents/Resources/Sounds/unlock.caf` (Xcode folder reference `Resources/Sounds`).
-        if let url = Bundle.main.url(forResource: "unlock", withExtension: "caf", subdirectory: "Sounds") {
-            return url
-        }
-        if let url = Bundle.main.url(forResource: "unlock", withExtension: "caf") {
-            return url
-        }
-        if let resURL = Bundle.main.resourceURL {
-            let direct = resURL.appendingPathComponent("Sounds/unlock.caf")
-            if fm.fileExists(atPath: direct.path) { return direct }
-        }
-
-        #if DEBUG
-        // 3. Development workspace relative fallback (Debug / unbundled CLI binary only).
-        let devFallback = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
-            .appendingPathComponent("Resources/Sounds/unlock.caf")
-        if fm.fileExists(atPath: devFallback.path) { return devFallback }
-        #endif
-
-        // 4. Last-resort SIP-protected macOS system unlock sound fallback.
         for path in fallbackSystemUnlockPaths where fm.fileExists(atPath: path) {
             return URL(fileURLWithPath: path)
         }
@@ -178,7 +151,7 @@ final class LockScreenSoundFeedback {
         backend.preload(urls: [Self.unlockKey: url])
     }
 
-    /// Plays the bundled `unlock.caf` mechanical click sound on successful authentication.
+    /// Plays the system unlock sound if available on successful authentication.
     func playUnlockClick() {
         guard !isMuted else { return }
         backend.play(key: Self.unlockKey, fallbackURL: Self.resolveUnlockSoundURL(), volume: 0.95)

@@ -52,17 +52,9 @@ nonisolated enum LockScreenAssetLocator {
             if FileManager.default.fileExists(atPath: envURL.path) { return envURL }
         }
         #endif
-        if let bundleSub = Bundle.main.url(forResource: name, withExtension: "ca", subdirectory: "LockScreenCA") {
-            return bundleSub
-        }
         if let bundleRoot = Bundle.main.url(forResource: name, withExtension: "ca") {
             return bundleRoot
         }
-        #if DEBUG
-        let exeDir = Bundle.main.bundleURL.deletingLastPathComponent()
-        let sibling = exeDir.appendingPathComponent("LockScreenCA/\(name).ca", isDirectory: true)
-        if FileManager.default.fileExists(atPath: sibling.path) { return sibling }
-        #endif
         return nil
     }
 }
@@ -696,48 +688,8 @@ final class BiometricGlyphStageNSView: NSView {
     }
 
     private func loadCAPackages() {
-        let scale = resolvedBackingScale()
-        let initialColor = ringAnimator.ring1.displayCGColor
-
-        // 1. touch_ID_animation.ca — strip opaque blue disc (`circle_grp`) & mask, 20 pure vector ridges
-        if let url = LockScreenAssetLocator.url(forCA: "touch_ID_animation"),
-           let loaded = CAPackageBridge.loadCAMLBundle(at: url) {
-            loaded.rootLayer.isGeometryFlipped = false
-            loaded.rootLayer.contentsScale = scale
-            loaded.rootLayer.backgroundColor = nil
-            loaded.rootLayer.isOpaque = false
-            loaded.rootLayer.masksToBounds = false
-            Self.stripTouchIDBackdrop(rootLayer: loaded.rootLayer)
-            self.touchRootLayer = loaded.rootLayer
-
-            touchVectorHost.addSublayer(loaded.rootLayer)
-            if let ctrl = CAPackageBridge.makeStateController(layer: loaded.rootLayer, delegate: nil) {
-                if let st = CAPackageBridge.state(named: "Animate IN", on: loaded.rootLayer) {
-                    CATransaction.begin()
-                    CATransaction.setDisableActions(true)
-                    CAPackageBridge.setState(st, of: loaded.rootLayer, using: ctrl, transitionSpeed: 0.0)
-                    CATransaction.commit()
-                }
-                CAPackageBridge.cancelTimers(on: ctrl)
-            }
-
-            touchRidgeLayers = Self.collectShapeLayers(in: loaded.rootLayer)
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            if let fpGrp = Self.findLayer(named: "FingerPrint_grp", in: loaded.rootLayer) {
-                fpGrp.opacity = 1.0
-            }
-            for ridge in touchRidgeLayers {
-                ridge.strokeEnd = 1.0
-                ridge.fillColor = nil
-                ridge.lineCap = .round
-                ridge.lineWidth = 4.6
-                ridge.strokeColor = initialColor
-                ridge.contentsScale = scale
-            }
-            CATransaction.commit()
-        }
-
+        // Proprietary Core Animation archive removed from this fork.
+        // Lock-screen Face ID visuals are rendered cleanly by `piano-island-faceid`.
         needsLayout = true
     }
 

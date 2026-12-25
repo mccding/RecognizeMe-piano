@@ -21,6 +21,7 @@ import CoreImage
 import CoreMedia
 import CoreVideo
 import Foundation
+import os
 import QuartzCore
 import Synchronization
 
@@ -92,9 +93,17 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
 
     private let sessionQueue = DispatchQueue(label: "ryo.RecognizeMe.lockCamera.session", qos: .userInitiated)
     private let videoQueue = DispatchQueue(label: "ryo.RecognizeMe.lockCamera.video", qos: .userInitiated)
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "LockScreenCameraFeed")
+    /// Minimum drain interval between `stopRunning()` and a subsequent `startRunning()` to
+    /// prevent `PianoCamera.cpp` from tripping `gHardwareUnsafe` on rapid stop/start cycling.
+    private static let minStopToStartDrainSeconds: CFTimeInterval = 0.250
 
     private let ciContext = CIContext(options: [
         .useSoftwareRenderer: false,
+        .cacheIntermediates: false,
+    ])
+    private let softwareCIContext = CIContext(options: [
+        .useSoftwareRenderer: true,
         .cacheIntermediates: false,
     ])
 
@@ -109,6 +118,7 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
         var emittedFrameCount = 0
         var firstFrameMediaTime: CFTimeInterval = 0
         var lastEmittedTime: CFAbsoluteTime = 0
+        var lastStopCompletedMediaTime: CFTimeInterval = 0
         var generation: UInt64 = 0
         var onFrame: (@Sendable (LockScreenCameraFrame) -> Void)?
         var onError: (@Sendable (LockScreenCameraFeedError) -> Void)?
@@ -234,11 +244,22 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
         if let intObs = stopped.interruptedObserver { NotificationCenter.default.removeObserver(intObs) }
         if let discObs = stopped.deviceDisconnectedObserver { NotificationCenter.default.removeObserver(discObs) }
 
-        guard let existingSession = stopped.session else { return }
+        guard let existingSession = stopped.session else {
+            state.withLock { s in
+                if s.lastStopCompletedMediaTime == 0 {
+                    s.lastStopCompletedMediaTime = CACurrentMediaTime()
+                }
+            }
+            return
+        }
         let box = CameraFeedSessionBox(session: existingSession)
-        sessionQueue.async {
+        sessionQueue.async { [weak self] in
             if box.session.isRunning {
                 box.session.stopRunning()
+            }
+            let stopDoneAt = CACurrentMediaTime()
+            self?.state.withLock { s in
+                s.lastStopCompletedMediaTime = stopDoneAt
             }
         }
     }
@@ -250,6 +271,23 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
         approvedExternalCamera: ExternalCameraMatchIdentity?
     ) {
         guard isGenerationCurrent(expectedGen) else { return }
+
+        // Enforce >= 250 ms serial drain between stop() and subsequent start() for PianoCamera stability.
+        let lastStopAt = state.withLock { $0.lastStopCompletedMediaTime }
+        if lastStopAt > 0 {
+            let elapsed = CACurrentMediaTime() - lastStopAt
+            if elapsed < Self.minStopToStartDrainSeconds {
+                let remaining = Self.minStopToStartDrainSeconds - elapsed
+                let deadline = DispatchTime.now() + remaining
+                sessionQueue.asyncAfter(deadline: deadline) { [weak self] in
+                    self?.configureAndStartOnSessionQueue(
+                        generation: expectedGen,
+                        approvedExternalCamera: approvedExternalCamera
+                    )
+                }
+                return
+            }
+        }
 
         guard let selection = CameraDeviceSelector.selectLockScreenCameraSelection(
             approvedExternalCamera: approvedExternalCamera
@@ -340,6 +378,8 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
             if newSession.isRunning {
                 newSession.stopRunning()
             }
+            let stopDoneAt = CACurrentMediaTime()
+            state.withLock { $0.lastStopCompletedMediaTime = stopDoneAt }
             return
         }
 
@@ -446,7 +486,14 @@ extension LockScreenCameraFeed: AVCaptureVideoDataOutputSampleBufferDelegate {
             setConsumerBusy(false)
             return
         }
-        guard let cgImage = ciContext.createCGImage(oriented, from: extent) else {
+        let rasterizedImage: CGImage?
+        if let gpuImage = ciContext.createCGImage(oriented, from: extent) {
+            rasterizedImage = gpuImage
+        } else {
+            Self.logger.warning("Hardware CIContext createCGImage failed; falling back to software CIContext.")
+            rasterizedImage = softwareCIContext.createCGImage(oriented, from: extent)
+        }
+        guard let cgImage = rasterizedImage else {
             setConsumerBusy(false)
             return
         }

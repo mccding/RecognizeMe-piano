@@ -4,16 +4,15 @@
 //  RecognizeMeSettingsUI
 //
 //  Single-source-of-truth native macOS Settings view shared by BOTH settings hosts:
-//    - Host A: `RecognizeMe.prefPane` inside macOS System Settings
+//    - Host A: `RecognizeMe.prefPane` inside macOS System Settings (`500 pt` width)
 //    - Host B: `/Applications/RecognizeMe Settings.app` standalone window
 //
-//  Grouped `Form` sections (identical across both hosts):
-//    1. `Password` section: login password status and Change… / Remove actions.
-//    2. `Face Recognition` section: enrolled circular Face slots, Add Face button,
-//       toggles, and template evolution controls.
-//    3. `Security & Permissions` section: failure limit, reauthentication, and permissions.
-//    4. `About` section: View Project, Anti-Spoofing Model (Hugging Face), About Author, Diagnostics.
-//    5. Footer bar: app & anti-spoofing model versions, Check for Updates…, and Uninstall….
+//  Clean Apple macOS 27.3 "Face ID & Passcode" grouped card hierarchy:
+//    - Header Card: Green squircle Face ID badge + 2D RGB / no-SEP security disclosure
+//    - Group 1: Face ID enrollment, alternate appearance, reset, and login password escrow
+//    - Group 2: "Use Face ID For" native switches
+//    - Group 3: Attention, unlock distance, ambient edge light, and security policy
+//    - Group 4: Permissions & Diagnostics (collapsible DisclosureGroup)
 //
 
 import AppKit
@@ -34,6 +33,7 @@ final class SettingsLayoutState {
 struct RecognizeMeSettingsView: View {
     @Bindable var model: SettingsViewModel
     let layoutState: SettingsLayoutState
+    @State private var isDiagnosticsExpanded: Bool = false
 
     private var pendingDeleteFace: EnrolledFaceSlotSnapshot? {
         if case .deleteFace(let face) = model.pendingConfirmation {
@@ -44,14 +44,20 @@ struct RecognizeMeSettingsView: View {
 
     var body: some View {
         Form {
+            FaceIDHeaderSectionView()
+
             if let activationNotice = model.activationNotice,
                let message = model.activationNoticeMessage {
                 ActivationNoticeSectionView(model: model, notice: activationNotice, message: message)
             }
-            PasswordSectionView(model: model)
-            FaceRecognitionSectionView(model: model)
-            SecurityPermissionsSectionView(model: model)
-            AboutSectionView(model: model)
+
+            FaceEnrollmentSectionView(model: model)
+            UseFaceIDForSectionView(model: model)
+            AttentionAndLightSectionView(model: model)
+            PermissionsAndDiagnosticsSectionView(
+                model: model,
+                isExpanded: $isDiagnosticsExpanded
+            )
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
@@ -67,10 +73,7 @@ struct RecognizeMeSettingsView: View {
             L10n.string("pane.dialog.uninstall.title"),
             isPresented: $model.isUninstallConfirmPresented
         ) {
-            Button(
-                model.uninstallConfirmButtonTitle,
-                role: .destructive
-            ) {
+            Button(model.uninstallConfirmButtonTitle, role: .destructive) {
                 model.executeOrderedUninstall()
             }
             Button(L10n.string("pane.dialog.cancelButton"), role: .cancel) {}
@@ -142,7 +145,50 @@ struct RecognizeMeSettingsView: View {
     }
 }
 
-// MARK: - Section 0: Post-Update / Recovery Activation Notice
+// MARK: - Header Card (Native Apple Green Squircle Badge + Security Boundary Disclosure)
+
+private struct FaceIDHeaderSectionView: View {
+    var body: some View {
+        Section {
+            HStack(alignment: .top, spacing: 14) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    Color(red: 0.204, green: 0.780, blue: 0.349), // #34C759
+                                    Color(red: 0.141, green: 0.541, blue: 0.239), // #248A3D
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(width: 48, height: 48)
+                        .shadow(color: Color.black.opacity(0.16), radius: 4, x: 0, y: 2)
+
+                    Image(systemName: "faceid")
+                        .font(.system(size: 27, weight: .regular))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.string("pane.face.sectionTitle"))
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+
+                    Text("2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+// MARK: - Activation Notice
 
 private struct ActivationNoticeSectionView: View {
     let model: SettingsViewModel
@@ -191,20 +237,130 @@ private struct ActivationNoticeSectionView: View {
     }
 }
 
-// MARK: - Section 1: Password
+// MARK: - Group 1: Face ID Enrollment / Alternate Appearance / Reset & Passcode
 
-private struct PasswordSectionView: View {
+private struct FaceEnrollmentSectionView: View {
     let model: SettingsViewModel
 
-    private var passwordRowDescription: String {
-        if model.hasEscrowedSecret {
-            return L10n.string("pane.password.statusSaved")
+    private var primaryFace: EnrolledFaceSlotSnapshot? {
+        model.enrolledFaces.first(where: { $0.role == .primary }) ?? model.enrolledFaces.first
+    }
+
+    private var alternateFace: EnrolledFaceSlotSnapshot? {
+        model.enrolledFaces.first(where: { $0.role == .alternate })
+    }
+
+    private var faceSubtitle: String {
+        if model.isVaultUnavailable {
+            return L10n.string("pane.face.vaultUnavailable")
         }
-        return L10n.string("pane.password.statusNotSaved")
+        if model.enrolledCount > RecognizeMeSharedPaths.maxEnrolledFaces {
+            return L10n.format("pane.face.subtitleDuplicate", Int64(model.enrolledCount))
+        }
+        return L10n.string("pane.face.subtitle")
     }
 
     var body: some View {
         Section {
+            // Enrolled Face slots centered cleanly in macOS System Settings style
+            HStack(alignment: .top, spacing: 36) {
+                Spacer(minLength: 0)
+
+                if model.isVaultUnavailable {
+                    Button(L10n.string("enroll.action.tryAgain")) {
+                        model.retryVaultLoad()
+                    }
+                    .disabled(model.isRetryingVault)
+                }
+
+                ForEach(model.enrolledFaces.prefix(RecognizeMeSharedPaths.maxEnrolledFaces)) { face in
+                    let isAlternate = (face.role == .alternate)
+                    EnrolledFaceSlotView(
+                        title: isAlternate
+                            ? L10n.string("pane.face.alternateSlotTitle")
+                            : L10n.string("pane.face.primarySlotTitle"),
+                        helpText: L10n.string("pane.face.slotHelp"),
+                        removeHelpText: isAlternate
+                            ? L10n.string("pane.face.removeAlternateHelp")
+                            : L10n.string("pane.face.removePrimaryHelp"),
+                        onReenroll: { model.openReenrollFace(face) },
+                        onRequestDelete: { model.pendingConfirmation = .deleteFace(face) }
+                    )
+                    .contextMenu {
+                        Button(
+                            isAlternate
+                                ? L10n.string("pane.face.reenrollAlternateMenu")
+                                : L10n.string("pane.face.reenrollPrimaryMenu")
+                        ) {
+                            model.openReenrollFace(face)
+                        }
+                        if face.hasDynamicObservations {
+                            Button(L10n.string("pane.face.restoreOriginalMenu")) {
+                                model.rollbackEvolution(for: face.userID)
+                            }
+                        }
+                        Divider()
+                        Button(
+                            isAlternate
+                                ? L10n.string("pane.face.removeAlternateMenu")
+                                : L10n.string("pane.face.removePrimaryMenu"),
+                            role: .destructive
+                        ) {
+                            model.pendingConfirmation = .deleteFace(face)
+                        }
+                    }
+                }
+
+                if model.canOfferEnrollment && model.enrolledCount == 0 {
+                    AddFaceSlotView(
+                        title: L10n.string("pane.face.addFace"),
+                        action: { model.openSetupWindow() }
+                    )
+                } else if model.canOfferEnrollment && model.canAddAlternateFace {
+                    AddFaceSlotView(
+                        title: L10n.string("pane.face.addAlternateFace"),
+                        action: { model.openAddAlternateFace() }
+                    )
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+
+            if model.canOfferEnrollment && model.enrolledCount == 0 {
+                LabeledContent {
+                    Button(L10n.string("pane.face.addFace")) {
+                        model.openSetupWindow()
+                    }
+                    .fixedSize()
+                } label: {
+                    Label("Set Up Face ID", systemImage: "faceid")
+                        .foregroundStyle(.primary)
+                }
+            } else if model.canOfferEnrollment && model.canAddAlternateFace {
+                LabeledContent {
+                    Button(L10n.string("pane.face.addAlternateFace")) {
+                        model.openAddAlternateFace()
+                    }
+                    .fixedSize()
+                } label: {
+                    Label("Alternate Appearance", systemImage: "person.badge.plus")
+                        .foregroundStyle(.primary)
+                }
+            }
+
+            if let resetTarget = alternateFace ?? primaryFace {
+                LabeledContent {
+                    Button("Reset Face ID", role: .destructive) {
+                        model.pendingConfirmation = .deleteFace(resetTarget)
+                    }
+                    .fixedSize()
+                } label: {
+                    Label("Reset Enrolled Face", systemImage: "arrow.counterclockwise")
+                        .foregroundStyle(.primary)
+                }
+            }
+
             LabeledContent {
                 HStack(spacing: 8) {
                     if model.hasEscrowedSecret {
@@ -225,11 +381,11 @@ private struct PasswordSectionView: View {
                 }
             } label: {
                 if model.hasEscrowedSecret {
-                    Text(passwordRowDescription)
+                    Label(L10n.string("pane.password.statusSaved"), systemImage: "key.fill")
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
                     Label {
-                        Text(passwordRowDescription)
+                        Text(L10n.string("pane.password.statusNotSaved"))
                             .fixedSize(horizontal: false, vertical: true)
                     } icon: {
                         Image(systemName: "exclamationmark.triangle.fill")
@@ -238,81 +394,31 @@ private struct PasswordSectionView: View {
                 }
             }
         } header: {
-            Text(L10n.string("pane.password.sectionTitle"))
+            Text(L10n.string("pane.face.sectionTitle"))
+        } footer: {
+            Text(faceSubtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-// MARK: - Section 2: Face Recognition
+// MARK: - Group 2: Use Face ID For
 
-private struct FaceRecognitionSectionView: View {
+private struct UseFaceIDForSectionView: View {
     @Bindable var model: SettingsViewModel
-
-    private var faceSectionSubtitle: String {
-        if model.enrolledCount > RecognizeMeSharedPaths.maxEnrolledFaces {
-            return L10n.format("pane.face.subtitleDuplicate", Int64(model.enrolledCount))
-        }
-        return L10n.string("pane.face.subtitle")
-    }
-
-    private func faceSlotTitle(for role: EnrolledFaceRole) -> String {
-        switch role {
-        case .primary:
-            return L10n.string("pane.face.primarySlotTitle")
-        case .alternate:
-            return L10n.string("pane.face.alternateSlotTitle")
-        }
-    }
-
-    private func evolutionRowLabel(for face: EnrolledFaceSlotSnapshot) -> String {
-        if model.enrolledFaces.count <= 1 {
-            return L10n.string("pane.face.evolvedTemplateLabel")
-        }
-        switch face.role {
-        case .primary:
-            return L10n.string("pane.face.primaryEvolutionLabel")
-        case .alternate:
-            return L10n.string("pane.face.alternateEvolutionLabel")
-        }
-    }
 
     var body: some View {
         Section {
-            Toggle(
-                L10n.string("pane.face.unlockToggle"),
-                isOn: $model.agentEnabledSetting
-            )
+            Toggle(isOn: $model.agentEnabledSetting) {
+                Label(L10n.string("pane.face.unlockToggle"), systemImage: "lock.open.fill")
+            }
 
             Toggle(isOn: $model.delayUnlockAfterLockSetting) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L10n.string("pane.face.delayUnlockToggle"))
                     Text(L10n.string("pane.face.delayUnlockSubtitle"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .disabled(!model.settings.agentEnabled)
-
-            Picker(selection: $model.unlockDistanceSetting) {
-                Text(L10n.string("pane.face.unlockDistanceClose")).tag(UnlockDistancePreset.close)
-                Text(L10n.string("pane.face.unlockDistanceNormal")).tag(UnlockDistancePreset.normal)
-                Text(L10n.string("pane.face.unlockDistanceAny")).tag(UnlockDistancePreset.any)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.string("pane.face.unlockDistanceLabel"))
-                    Text(L10n.string("pane.face.unlockDistanceSubtitle"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .disabled(!model.settings.agentEnabled)
-
-            Toggle(isOn: $model.edgeLightEnabledSetting) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.string("pane.face.edgeLightToggle"))
-                    Text(L10n.string("pane.face.edgeLightSubtitle"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -336,44 +442,67 @@ private struct FaceRecognitionSectionView: View {
                         .labelsHidden()
                     }
                 } label: {
-                    Text(L10n.string("pane.face.loginItemToggle"))
+                    Label(L10n.string("pane.face.loginItemToggle"), systemImage: "power.circle")
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                Toggle(
-                    L10n.string("pane.face.loginItemToggle"),
-                    isOn: $model.loginItemEnabledSetting
-                )
-            }
-
-            Toggle(
-                L10n.string("pane.face.evolutionToggle"),
-                isOn: $model.templateEvolutionEnabledSetting
-            )
-
-            if let approvedCamera = model.status?.approvedExternalCamera {
-                LabeledContent {
-                    Button(L10n.string("pane.password.removeButton"), role: .destructive) {
-                        model.revokeExternalCameraApproval()
-                    }
-                    .disabled(model.isRevokingExternalCameraApproval)
-                    .fixedSize()
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.string("pane.face.externalCameraApproval"))
-                        Text(approvedCamera.localizedName)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let manufacturer = approvedCamera.manufacturer,
-                           manufacturer != approvedCamera.localizedName {
-                            Text(manufacturer)
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                Toggle(isOn: $model.loginItemEnabledSetting) {
+                    Label(L10n.string("pane.face.loginItemToggle"), systemImage: "power.circle")
                 }
+            }
+        } header: {
+            Text("Use Face ID For")
+        }
+    }
+}
+
+// MARK: - Group 3: Attention & Ambient Light
+
+private struct AttentionAndLightSectionView: View {
+    @Bindable var model: SettingsViewModel
+
+    private func evolutionRowLabel(for face: EnrolledFaceSlotSnapshot) -> String {
+        if model.enrolledFaces.count <= 1 {
+            return L10n.string("pane.face.evolvedTemplateLabel")
+        }
+        switch face.role {
+        case .primary:
+            return L10n.string("pane.face.primaryEvolutionLabel")
+        case .alternate:
+            return L10n.string("pane.face.alternateEvolutionLabel")
+        }
+    }
+
+    var body: some View {
+        Section {
+            Picker(selection: $model.unlockDistanceSetting) {
+                Text(L10n.string("pane.face.unlockDistanceClose")).tag(UnlockDistancePreset.close)
+                Text(L10n.string("pane.face.unlockDistanceNormal")).tag(UnlockDistancePreset.normal)
+                Text(L10n.string("pane.face.unlockDistanceAny")).tag(UnlockDistancePreset.any)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(L10n.string("pane.face.unlockDistanceLabel"), systemImage: "eye.fill")
+                    Text(L10n.string("pane.face.unlockDistanceSubtitle"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(!model.settings.agentEnabled)
+
+            Toggle(isOn: $model.edgeLightEnabledSetting) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label(L10n.string("pane.face.edgeLightToggle"), systemImage: "sun.max.fill")
+                    Text(L10n.string("pane.face.edgeLightSubtitle"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .disabled(!model.settings.agentEnabled)
+
+            Toggle(isOn: $model.templateEvolutionEnabledSetting) {
+                Label(L10n.string("pane.face.evolutionToggle"), systemImage: "sparkles")
             }
 
             if !model.dynamicFaces.isEmpty {
@@ -413,90 +542,7 @@ private struct FaceRecognitionSectionView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-        } header: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.string("pane.face.sectionTitle"))
 
-                Text(model.isVaultUnavailable ? L10n.string("pane.face.vaultUnavailable") : faceSectionSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                // Centered circular Face slots (Primary + optional Alternate) + translucent "+" button directly on canvas
-                HStack(alignment: .top, spacing: 32) {
-                    Spacer(minLength: 0)
-
-                    if model.isVaultUnavailable {
-                        Button(L10n.string("enroll.action.tryAgain")) { model.retryVaultLoad() }
-                            .disabled(model.isRetryingVault)
-                    }
-
-                    ForEach(model.enrolledFaces.prefix(RecognizeMeSharedPaths.maxEnrolledFaces)) { face in
-                        let isAlternate = (face.role == .alternate)
-                        EnrolledFaceSlotView(
-                            title: faceSlotTitle(for: face.role),
-                            helpText: L10n.string("pane.face.slotHelp"),
-                            removeHelpText: isAlternate
-                                ? L10n.string("pane.face.removeAlternateHelp")
-                                : L10n.string("pane.face.removePrimaryHelp"),
-                            onReenroll: { model.openReenrollFace(face) },
-                            onRequestDelete: { model.pendingConfirmation = .deleteFace(face) }
-                        )
-                        .contextMenu {
-                            Button(
-                                isAlternate
-                                    ? L10n.string("pane.face.reenrollAlternateMenu")
-                                    : L10n.string("pane.face.reenrollPrimaryMenu")
-                            ) {
-                                model.openReenrollFace(face)
-                            }
-                            if face.hasDynamicObservations {
-                                Button(L10n.string("pane.face.restoreOriginalMenu")) {
-                                    model.rollbackEvolution(for: face.userID)
-                                }
-                            }
-                            Divider()
-                            Button(
-                                isAlternate
-                                    ? L10n.string("pane.face.removeAlternateMenu")
-                                    : L10n.string("pane.face.removePrimaryMenu"),
-                                role: .destructive
-                            ) {
-                                model.pendingConfirmation = .deleteFace(face)
-                            }
-                        }
-                    }
-
-                    if model.canOfferEnrollment && model.enrolledCount == 0 {
-                        AddFaceSlotView(
-                            title: L10n.string("pane.face.addFace"),
-                            action: { model.openSetupWindow() }
-                        )
-                    } else if model.canOfferEnrollment && model.canAddAlternateFace {
-                        AddFaceSlotView(
-                            title: L10n.string("pane.face.addAlternateFace"),
-                            action: { model.openAddAlternateFace() }
-                        )
-                    }
-
-                    Spacer(minLength: 0)
-                }
-                .padding(.top, 14)
-                .padding(.bottom, 8)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textCase(nil)
-        }
-    }
-}
-
-// MARK: - Section 3: Security & Permissions
-
-private struct SecurityPermissionsSectionView: View {
-    @Bindable var model: SettingsViewModel
-
-    var body: some View {
-        Section {
             Picker(
                 L10n.string("pane.security.maxFailuresLabel"),
                 selection: $model.maxFailedAttemptsSetting
@@ -547,132 +593,150 @@ private struct SecurityPermissionsSectionView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        } header: {
+            Text("Attention & Ambient Light")
+        }
+    }
+}
 
-            if #available(macOS 27.3, *) {
-                LabeledContent(L10n.string("setup.permissions.camera.title")) {
-                    if model.cameraAuthorized {
-                        Text(L10n.string("setup.permissions.statusAllowed")).foregroundStyle(.secondary)
-                    } else {
-                        Button(L10n.string("pane.security.cameraButton")) { model.requestOrOpenCameraPermission() }
+// MARK: - Group 4: Permissions & Diagnostics (Collapsible)
+
+private struct PermissionsAndDiagnosticsSectionView: View {
+    @Bindable var model: SettingsViewModel
+    @Binding var isExpanded: Bool
+
+    var body: some View {
+        Section {
+            DisclosureGroup(isExpanded: $isExpanded) {
+                if #available(macOS 27.3, *) {
+                    LabeledContent {
+                        if model.cameraAuthorized {
+                            Text(L10n.string("setup.permissions.statusAllowed")).foregroundStyle(.secondary)
+                        } else {
+                            Button(L10n.string("pane.security.cameraButton")) {
+                                model.requestOrOpenCameraPermission()
+                            }
+                        }
+                    } label: {
+                        Label(L10n.string("setup.permissions.camera.title"), systemImage: "camera.fill")
                     }
-                }
-                LabeledContent {
-                    if model.controlPermissionNotice == nil {
-                        Text(L10n.string("setup.permissions.statusAllowed")).foregroundStyle(.secondary)
-                    } else {
-                        Button(L10n.string("setup.accessibility.openSettingsButton")) {
-                            model.openAccessibilityPrivacySettings()
+
+                    LabeledContent {
+                        if model.controlPermissionNotice == nil {
+                            Text(L10n.string("setup.permissions.statusAllowed")).foregroundStyle(.secondary)
+                        } else {
+                            Button(L10n.string("setup.accessibility.openSettingsButton")) {
+                                model.openAccessibilityPrivacySettings()
+                            }
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Label(L10n.string("protectionOverride.title"), systemImage: "hand.raised.fill")
+                            if let message = model.controlPermissionNotice {
+                                Text(message)
+                                    .font(.callout)
+                                    .foregroundStyle(.orange)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(model.controlPermissionGuidance)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
                     }
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.string("protectionOverride.title"))
-                        if let message = model.controlPermissionNotice {
-                            Text(message)
-                                .font(.callout)
-                                .foregroundStyle(.orange)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Text(model.controlPermissionGuidance)
+                } else {
+                    LabeledContent {
+                        HStack(spacing: 8) {
+                            if model.cameraAuthorized && model.accessibilityTrusted {
+                                Text(L10n.string("pane.security.permissionsGranted"))
+                                    .foregroundStyle(.secondary)
+                                    .multilineTextAlignment(.trailing)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                if !model.cameraAuthorized {
+                                    Button(L10n.string("pane.security.cameraButton")) {
+                                        model.requestOrOpenCameraPermission()
+                                    }
+                                    .fixedSize()
+                                }
+                                if !model.accessibilityTrusted {
+                                    Button(L10n.string("pane.security.accessibilityButton")) {
+                                        model.openAccessibilityPrivacySettings()
+                                    }
+                                    .fixedSize()
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(L10n.string("pane.security.permissionsLabel"), systemImage: "lock.shield.fill")
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                if let approvedCamera = model.status?.approvedExternalCamera {
+                    LabeledContent {
+                        Button(L10n.string("pane.password.removeButton"), role: .destructive) {
+                            model.revokeExternalCameraApproval()
+                        }
+                        .disabled(model.isRevokingExternalCameraApproval)
+                        .fixedSize()
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.string("pane.face.externalCameraApproval"))
+                            Text(approvedCamera.localizedName)
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                 }
-            } else {
+
                 LabeledContent {
-                    HStack(spacing: 8) {
-                        if model.cameraAuthorized && model.accessibilityTrusted {
-                            Text(L10n.string("pane.security.permissionsGranted"))
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.trailing)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } else {
-                            if !model.cameraAuthorized {
-                                Button(L10n.string("pane.security.cameraButton")) {
-                                    model.requestOrOpenCameraPermission()
-                                }
-                                .fixedSize()
-                            }
-                            if !model.accessibilityTrusted {
-                                Button(L10n.string("pane.security.accessibilityButton")) {
-                                    model.openAccessibilityPrivacySettings()
-                                }
-                                .fixedSize()
-                            }
-                        }
+                    Button(L10n.string("pane.about.exportLogsButton")) {
+                        model.exportDiagnosticLogs()
                     }
+                    .disabled(model.isPerformingUninstall || model.isExportingDiagnostics)
+                    .fixedSize()
                 } label: {
-                    Text(L10n.string("pane.security.permissionsLabel"))
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label(L10n.string("pane.about.diagnosticsLabel"), systemImage: "stethoscope")
+                        Text(L10n.string("pane.about.diagnosticsSubtitle"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            }
-        } header: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.string("pane.security.sectionTitle"))
 
-                Text(L10n.string("pane.security.subtitle"))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textCase(nil)
-        }
-    }
-}
+                SettingsExternalLinkRow(
+                    title: L10n.string("pane.about.viewProject"),
+                    displayLabel: SettingsViewModel.projectRepositoryDisplayLabel,
+                    destinationURL: SettingsViewModel.projectRepositoryURL,
+                    copyLinkTitle: L10n.string("pane.about.copyLink"),
+                    onOpen: { model.openProjectRepository() },
+                    onCopyLink: { model.copyLinkToPasteboard(SettingsViewModel.projectRepositoryURL) }
+                )
 
-// MARK: - Section 4: About & Footer
+                SettingsExternalLinkRow(
+                    title: L10n.string("pane.security.antiSpoofModelLabel"),
+                    displayLabel: model.antiSpoofModelRepositoryDisplayLabel,
+                    destinationURL: model.antiSpoofModelRepositoryURL,
+                    copyLinkTitle: L10n.string("pane.about.copyLink"),
+                    onOpen: { model.openAntiSpoofModelRepository() },
+                    onCopyLink: { model.copyLinkToPasteboard(model.antiSpoofModelRepositoryURL) }
+                )
 
-private struct AboutSectionView: View {
-    let model: SettingsViewModel
-
-    var body: some View {
-        Section {
-            SettingsExternalLinkRow(
-                title: L10n.string("pane.about.viewProject"),
-                displayLabel: SettingsViewModel.projectRepositoryDisplayLabel,
-                destinationURL: SettingsViewModel.projectRepositoryURL,
-                copyLinkTitle: L10n.string("pane.about.copyLink"),
-                onOpen: { model.openProjectRepository() },
-                onCopyLink: { model.copyLinkToPasteboard(SettingsViewModel.projectRepositoryURL) }
-            )
-
-            SettingsExternalLinkRow(
-                title: L10n.string("pane.security.antiSpoofModelLabel"),
-                displayLabel: model.antiSpoofModelRepositoryDisplayLabel,
-                destinationURL: model.antiSpoofModelRepositoryURL,
-                copyLinkTitle: L10n.string("pane.about.copyLink"),
-                onOpen: { model.openAntiSpoofModelRepository() },
-                onCopyLink: { model.copyLinkToPasteboard(model.antiSpoofModelRepositoryURL) }
-            )
-
-            SettingsExternalLinkRow(
-                title: L10n.string("pane.about.aboutAuthor"),
-                displayLabel: SettingsViewModel.authorProfileDisplayLabel,
-                destinationURL: SettingsViewModel.authorProfileURL,
-                copyLinkTitle: L10n.string("pane.about.copyLink"),
-                onOpen: { model.openAuthorProfile() },
-                onCopyLink: { model.copyLinkToPasteboard(SettingsViewModel.authorProfileURL) }
-            )
-
-            LabeledContent {
-                Button(L10n.string("pane.about.exportLogsButton")) {
-                    model.exportDiagnosticLogs()
-                }
-                .disabled(model.isPerformingUninstall || model.isExportingDiagnostics)
-                .fixedSize()
+                SettingsExternalLinkRow(
+                    title: L10n.string("pane.about.aboutAuthor"),
+                    displayLabel: SettingsViewModel.authorProfileDisplayLabel,
+                    destinationURL: SettingsViewModel.authorProfileURL,
+                    copyLinkTitle: L10n.string("pane.about.copyLink"),
+                    onOpen: { model.openAuthorProfile() },
+                    onCopyLink: { model.copyLinkToPasteboard(SettingsViewModel.authorProfileURL) }
+                )
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.string("pane.about.diagnosticsLabel"))
-                    Text(L10n.string("pane.about.diagnosticsSubtitle"))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                Label("Permissions & Diagnostics", systemImage: "checkmark.shield")
+                    .font(.body)
             }
-        } header: {
-            Text(L10n.string("pane.about.sectionTitle"))
         } footer: {
             SettingsFooterView(model: model)
         }
@@ -684,11 +748,10 @@ private struct SettingsFooterView: View {
 
     private var actionButtons: some View {
         HStack(spacing: 8) {
-            Button(L10n.string("pane.footer.checkForUpdatesButton")) {
-                model.checkForUpdates()
-            }
-            .disabled(model.isPerformingUninstall || model.isCheckingForUpdates)
-            .fixedSize()
+            Text("Auto-update disabled (Piano fork)")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .fixedSize()
 
             Button(L10n.string("pane.footer.uninstallButton"), role: .destructive) {
                 model.pendingConfirmation = .uninstall
@@ -722,10 +785,6 @@ private struct SettingsFooterView: View {
     }
 
     var body: some View {
-        // Clean boxless footer bar directly on the settings canvas.
-        // Uses `ViewThatFits` so compact locales keep metadata and buttons side-by-side while
-        // verbose locales (e.g. Russian, German, French) place action buttons on their own full-width
-        // row so neither buttons nor version strings truncate at 500 pt width.
         VStack(alignment: .leading, spacing: 8) {
             if let banner = model.statusBannerMessage {
                 Text(banner)
@@ -756,7 +815,7 @@ private struct SettingsFooterView: View {
     }
 }
 
-// MARK: - Isolated Leaf Hover Slots (Never Invalidate Root Form Layout)
+// MARK: - Isolated Leaf Hover Slots
 
 private struct EnrolledFaceSlotView: View {
     let title: String
@@ -770,9 +829,14 @@ private struct EnrolledFaceSlotView: View {
     var body: some View {
         VStack(spacing: 7) {
             ZStack(alignment: .topTrailing) {
-                CircularFaceVectorView(size: 38, tint: Color.primary.opacity(0.75), strokeWeightScale: 0.92)
-                    .equatable()
-                    .frame(width: 40, height: 40)
+                Image(systemName: "faceid")
+                    .font(.system(size: 28, weight: .regular))
+                    .foregroundStyle(Color(red: 0.204, green: 0.780, blue: 0.349))
+                    .frame(width: 44, height: 44)
+                    .background(
+                        Circle()
+                            .fill(Color.green.opacity(isHovered ? 0.18 : 0.11))
+                    )
 
                 if isHovered {
                     Button(action: onRequestDelete) {
@@ -813,11 +877,11 @@ private struct AddFaceSlotView: View {
             VStack(spacing: 7) {
                 ZStack {
                     Circle()
-                        .fill(Color.primary.opacity(isHovered ? 0.22 : 0.14))
-                        .frame(width: 40, height: 40)
+                        .fill(Color.primary.opacity(isHovered ? 0.18 : 0.10))
+                        .frame(width: 44, height: 44)
                     Image(systemName: "plus")
-                        .font(.system(size: 17, weight: .regular))
-                        .foregroundStyle(.primary.opacity(0.85))
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(Color.green)
                 }
 
                 Text(title)

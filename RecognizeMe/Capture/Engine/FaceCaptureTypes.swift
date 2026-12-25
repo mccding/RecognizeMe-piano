@@ -14,7 +14,9 @@ import AVFoundation
 import CoreGraphics
 import CoreMediaIO
 import CryptoKit
+import Darwin
 import Foundation
+import IOKit
 import Security
 import Synchronization
 
@@ -310,6 +312,201 @@ private nonisolated struct CMIODeviceCatalog: Sendable {
     }
 }
 
+/// Six-fold anti-spoofing trust anchor for the Xiaomi Pad 8 Pro (`UniXNU-piano`) front camera
+/// exposed via `PianoCamera.Extension`.
+///
+/// On macOS, non-Apple `'bltn'` CMIO extensions report `AVCaptureDevice.DeviceType.external`
+/// rather than `.builtInWideAngleCamera`. Only a camera passing ALL SIX anchors below is
+/// reclassified as `.builtIn`:
+///   1. `uniqueID == PIANO_FRONT_ID` (`6A1F2A8E-4C2B-4E8F-9B57-50494E4F0002`, excludes 0001/0003)
+///   2. `modelID == "Xiaomi Pad 8 Pro"` AND `manufacturer == "UniXNU-piano"`
+///   3. `transportType == 0x626c746e` (`'bltn'`)
+///   4. `plugInBundleID` in `LaunchCMIOUserExtensionsAgent` / `com.unixnu.PianoCamera.Extension`
+///   5. `/Library/SystemExtensions/db.plist` (`lstat` regular file, `uid == 0`, `!(mode & 0022)`)
+///      reports `com.unixnu.PianoCamera.Extension` as `activated_enabled` and on-disk executable
+///      `CDHash` strictly equals `stagedCdhash`
+///   6. Kernel `IORegistry("PianoCamera")` service is alive and `piano-camera-pattern != 1`
+nonisolated enum PianoCameraTrust {
+    static let frontUniqueID = "6A1F2A8E-4C2B-4E8F-9B57-50494E4F0002"
+    static let expectedModelID = "Xiaomi Pad 8 Pro"
+    static let expectedManufacturer = "UniXNU-piano"
+    static let expectedTransportType: Int32 = 0x626c746e // 'bltn'
+    static let extensionBundleID = "com.unixnu.PianoCamera.Extension"
+    static let allowedPlugInBundleIDs: Set<String> = [
+        "com.apple.cmio.LaunchCMIOUserExtensionsAgent",
+        extensionBundleID,
+    ]
+    static let systemExtensionsDBPath = "/Library/SystemExtensions/db.plist"
+    static let ioServiceClassName = "PianoCamera"
+
+    /// Fast, side-effect-free check of anchors 1–4.
+    static func matchesIdentityAnchors(
+        uniqueID: String,
+        modelID: String,
+        manufacturer: String?,
+        transportType: Int32,
+        plugInBundleID: String?
+    ) -> Bool {
+        guard uniqueID == frontUniqueID,
+              modelID == expectedModelID,
+              ExternalCameraMatchIdentity.normalizedManufacturer(manufacturer) == expectedManufacturer,
+              transportType == expectedTransportType,
+              let plugInBundleID,
+              allowedPlugInBundleIDs.contains(plugInBundleID) else {
+            return false
+        }
+        return true
+    }
+
+    /// Full six-fold live verification including `sysextd` db.plist CDHash check and
+    /// `IORegistry("PianoCamera")` service / pattern check.
+    static func isVerifiedFrontCamera(
+        uniqueID: String,
+        modelID: String,
+        manufacturer: String?,
+        transportType: Int32,
+        plugInBundleID: String?
+    ) -> Bool {
+        guard matchesIdentityAnchors(
+            uniqueID: uniqueID,
+            modelID: modelID,
+            manufacturer: manufacturer,
+            transportType: transportType,
+            plugInBundleID: plugInBundleID
+        ) else {
+            return false
+        }
+        guard verifySystemExtensionDBAndCDHash() else {
+            return false
+        }
+        return verifyKernelIORegistryAnchor()
+    }
+
+    /// Anchor 5: verifies `/Library/SystemExtensions/db.plist` ownership/permissions,
+    /// `activated_enabled` state, and exact on-disk executable `CDHash == stagedCdhash`.
+    static func verifySystemExtensionDBAndCDHash(dbPath: String = systemExtensionsDBPath) -> Bool {
+        var st = stat()
+        guard lstat(dbPath, &st) == 0,
+              (st.st_mode & S_IFMT) == S_IFREG,
+              st.st_uid == 0,
+              (st.st_mode & 0o022) == 0 else {
+            return false
+        }
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: dbPath), options: .mappedIfSafe),
+              let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+              let extensions = plist["extensions"] as? [[String: Any]] else {
+            return false
+        }
+        guard let record = extensions.first(where: { ($0["identifier"] as? String) == extensionBundleID }),
+              (record["state"] as? String) == "activated_enabled" else {
+            return false
+        }
+        guard let expectedCDHash = normalizedCDHashData(from: record["stagedCdhash"]),
+              !expectedCDHash.isEmpty else {
+            return false
+        }
+        guard let bundleURL = extractBundleURL(from: record["stagedBundleURL"]) else {
+            return false
+        }
+        var bundleStat = stat()
+        guard lstat(bundleURL.path, &bundleStat) == 0,
+              (bundleStat.st_mode & S_IFMT) == S_IFDIR,
+              bundleStat.st_uid == 0,
+              (bundleStat.st_mode & 0o022) == 0 else {
+            return false
+        }
+        guard let executableURL = Bundle(url: bundleURL)?.executableURL,
+              let actualCDHash = readExecutableCDHash(at: executableURL) else {
+            return false
+        }
+        return actualCDHash == expectedCDHash
+    }
+
+    /// Anchor 6: verifies `IORegistry("PianoCamera")` service is alive and `piano-camera-pattern != 1`.
+    static func verifyKernelIORegistryAnchor() -> Bool {
+        guard let matching = IOServiceMatching(ioServiceClassName) else {
+            return false
+        }
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, matching)
+        guard service != IO_OBJECT_NULL else {
+            return false
+        }
+        defer { IOObjectRelease(service) }
+
+        if let rawPattern = IORegistryEntryCreateCFProperty(
+            service,
+            "piano-camera-pattern" as CFString,
+            kCFAllocatorDefault,
+            0
+        )?.takeRetainedValue() {
+            if let num = rawPattern as? NSNumber {
+                if num.int64Value == 1 {
+                    return false
+                }
+            } else if let bytes = rawPattern as? Data, let firstByte = bytes.first {
+                if firstByte == 1 {
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    private static func extractBundleURL(from raw: Any?) -> URL? {
+        if let dict = raw as? [String: Any], let rel = dict["relative"] as? String {
+            return URL(string: rel) ?? URL(fileURLWithPath: rel)
+        }
+        if let str = raw as? String {
+            return URL(string: str) ?? URL(fileURLWithPath: str)
+        }
+        return nil
+    }
+
+    private static func normalizedCDHashData(from raw: Any?) -> Data? {
+        if let data = raw as? Data {
+            return data
+        }
+        if let str = raw as? String {
+            let clean = str.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard clean.count >= 40, clean.count % 2 == 0 else { return nil }
+            var out = Data(capacity: clean.count / 2)
+            var idx = clean.startIndex
+            while idx < clean.endIndex {
+                let next = clean.index(idx, offsetBy: 2)
+                guard let byte = UInt8(clean[idx..<next], radix: 16) else { return nil }
+                out.append(byte)
+                idx = next
+            }
+            return out
+        }
+        return nil
+    }
+
+    private static func readExecutableCDHash(at url: URL) -> Data? {
+        var staticCode: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode) == errSecSuccess,
+              let staticCode else {
+            return nil
+        }
+        var infoRef: CFDictionary?
+        guard SecCodeCopySigningInformation(
+            staticCode,
+            SecCSFlags(rawValue: kSecCSSigningInformation),
+            &infoRef
+        ) == errSecSuccess,
+              let info = infoRef as? [String: Any] else {
+            return nil
+        }
+        if let unique = info[kSecCodeInfoUnique as String] as? Data, !unique.isEmpty {
+            return unique
+        }
+        if let hashes = info[kSecCodeInfoCdHashes as String] as? [Data], let first = hashes.first, !first.isEmpty {
+            return first
+        }
+        return nil
+    }
+}
+
 /// Selects built-in Mac cameras preferentially, permits Apple first-party external display cameras
 /// (e.g. Studio Display) without extra consent, and only permits an explicitly approved third-party
 /// physical external camera for lock-screen authentication.
@@ -492,12 +689,22 @@ nonisolated enum CameraDeviceSelector {
     }
 
     static func isVirtualCamera(_ device: AVCaptureDevice) -> Bool {
-        isVirtualCamera(
+        let catalog = CMIODeviceCatalog.current()
+        let meta = catalog.metadata(for: device)
+        let isVerifiedPiano = PianoCameraTrust.isVerifiedFrontCamera(
+            uniqueID: device.uniqueID,
+            modelID: device.modelID,
+            manufacturer: meta.manufacturer,
+            transportType: device.transportType,
+            plugInBundleID: meta.plugInBundleID
+        )
+        return isVirtualCamera(
             transportType: device.transportType,
             deviceType: device.deviceType,
-            plugInBundleID: cmioPlugInBundleID(for: device.uniqueID),
+            plugInBundleID: meta.plugInBundleID,
             modelID: device.modelID,
-            localizedName: device.localizedName
+            localizedName: device.localizedName,
+            isVerifiedPianoFrontCamera: isVerifiedPiano
         )
     }
 
@@ -506,10 +713,16 @@ nonisolated enum CameraDeviceSelector {
         deviceType: AVCaptureDevice.DeviceType,
         plugInBundleID: String?,
         modelID: String,
-        localizedName: String
+        localizedName: String,
+        isVerifiedPianoFrontCamera: Bool = false
     ) -> Bool {
         if transportType == virtualTransportType || deviceType == .continuityCamera {
             return true
+        }
+        if isVerifiedPianoFrontCamera,
+           let plugInBundleID,
+           PianoCameraTrust.allowedPlugInBundleIDs.contains(plugInBundleID) {
+            return hasVirtualName(modelID: modelID, localizedName: localizedName)
         }
         if let plugInBundleID {
             if !plugInBundleID.hasPrefix("com.apple.") || disallowedPlugInBundleIDs.contains(plugInBundleID) {
@@ -529,28 +742,38 @@ nonisolated enum CameraDeviceSelector {
         _ device: AVCaptureDevice,
         catalog: CMIODeviceCatalog
     ) -> Bool {
-        // Short-circuit cheap in-memory device checks before querying CMIO or verifying code signatures.
-        guard device.isConnected,
-              !device.isSuspended,
-              device.deviceType == .builtInWideAngleCamera,
-              !disallowedNonPhysicalTransportTypes.contains(device.transportType) else {
-            return false
-        }
-        return isUsableBuiltInCamera(device, plugInBundleID: catalog.plugInBundleID(for: device.uniqueID))
+        let meta = catalog.metadata(for: device)
+        return isUsableBuiltInCamera(
+            device,
+            plugInBundleID: meta.plugInBundleID,
+            manufacturer: meta.manufacturer
+        )
     }
 
     private static func isUsableBuiltInCamera(
         _ device: AVCaptureDevice,
-        plugInBundleID: String?
+        plugInBundleID: String?,
+        manufacturer: String? = nil
     ) -> Bool {
         guard device.isConnected,
               !device.isSuspended,
-              device.deviceType == .builtInWideAngleCamera,
               !disallowedNonPhysicalTransportTypes.contains(device.transportType),
               let plugInBundleID else {
             return false
         }
-        let hasValidSignature = hasValidBuiltInPlugInSignature(bundleID: plugInBundleID)
+        let resolvedManufacturer = manufacturer ?? ExternalCameraMatchIdentity.normalizedManufacturer(device.manufacturer)
+        let isVerifiedPiano = PianoCameraTrust.isVerifiedFrontCamera(
+            uniqueID: device.uniqueID,
+            modelID: device.modelID,
+            manufacturer: resolvedManufacturer,
+            transportType: device.transportType,
+            plugInBundleID: plugInBundleID
+        )
+        guard device.deviceType == .builtInWideAngleCamera || (device.deviceType == .external && isVerifiedPiano) else {
+            return false
+        }
+        let hasValidSignature = isVerifiedPiano
+            || hasValidBuiltInPlugInSignature(bundleID: plugInBundleID)
             || (HostPlatform.current.isIntelHardware
                 && intelBuiltInUVCPlugInBundleIDs.contains(plugInBundleID)
                 && hasValidExternalPlugInSignature(bundleID: plugInBundleID))
@@ -562,7 +785,8 @@ nonisolated enum CameraDeviceSelector {
             plugInBundleID: plugInBundleID,
             hasValidPluginSignature: hasValidSignature,
             modelID: device.modelID,
-            localizedName: device.localizedName
+            localizedName: device.localizedName,
+            isVerifiedPianoFrontCamera: isVerifiedPiano
         )
     }
 
@@ -575,20 +799,31 @@ nonisolated enum CameraDeviceSelector {
         hasValidPluginSignature: Bool,
         modelID: String,
         localizedName: String,
-        isIntelHost: Bool = HostPlatform.current.isIntelHardware
+        isIntelHost: Bool = HostPlatform.current.isIntelHardware,
+        isVerifiedPianoFrontCamera: Bool = false
     ) -> Bool {
         guard isConnected,
               !isSuspended,
-              deviceType == .builtInWideAngleCamera,
+              (deviceType == .builtInWideAngleCamera || (deviceType == .external && isVerifiedPianoFrontCamera)),
               !disallowedNonPhysicalTransportTypes.contains(transportType),
               !isVirtualCamera(
                 transportType: transportType,
                 deviceType: deviceType,
                 plugInBundleID: plugInBundleID,
                 modelID: modelID,
-                localizedName: localizedName
+                localizedName: localizedName,
+                isVerifiedPianoFrontCamera: isVerifiedPianoFrontCamera
               ),
               let plugInBundleID else {
+            return false
+        }
+        if isVerifiedPianoFrontCamera
+            && transportType == PianoCameraTrust.expectedTransportType
+            && modelID == PianoCameraTrust.expectedModelID
+            && PianoCameraTrust.allowedPlugInBundleIDs.contains(plugInBundleID) {
+            return true
+        }
+        guard deviceType == .builtInWideAngleCamera else {
             return false
         }
         if isAllowedBuiltInPlugIn(
@@ -907,7 +1142,7 @@ nonisolated enum CameraDeviceSelector {
             return builtIn
         }
         let discovery = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInWideAngleCamera],
+            deviceTypes: [.builtInWideAngleCamera, .external],
             mediaType: .video,
             position: .unspecified
         )
@@ -1020,7 +1255,7 @@ nonisolated enum CameraDeviceSelector {
         var externals: [CameraDeviceSelection] = []
         for device in discovery.devices {
             let meta = catalog.metadata(for: device)
-            if isUsableBuiltInCamera(device, plugInBundleID: meta.plugInBundleID) {
+            if isUsableBuiltInCamera(device, plugInBundleID: meta.plugInBundleID, manufacturer: meta.manufacturer) {
                 continue
             }
             if isUsableAppleDisplayCamera(device, metadata: meta) {
@@ -1231,14 +1466,26 @@ nonisolated enum CameraDeviceSelector {
             isExternalUsable: Bool
         )] = discovery.devices.map { device in
             let meta = catalog.metadata(for: device)
+            let isVerifiedPiano = PianoCameraTrust.isVerifiedFrontCamera(
+                uniqueID: device.uniqueID,
+                modelID: device.modelID,
+                manufacturer: meta.manufacturer,
+                transportType: device.transportType,
+                plugInBundleID: meta.plugInBundleID
+            )
             let isVirtual = isVirtualCamera(
                 transportType: device.transportType,
                 deviceType: device.deviceType,
                 plugInBundleID: meta.plugInBundleID,
                 modelID: device.modelID,
-                localizedName: device.localizedName
+                localizedName: device.localizedName,
+                isVerifiedPianoFrontCamera: isVerifiedPiano
             )
-            let isBuiltInUsable = isUsableBuiltInCamera(device, plugInBundleID: meta.plugInBundleID)
+            let isBuiltInUsable = isUsableBuiltInCamera(
+                device,
+                plugInBundleID: meta.plugInBundleID,
+                manufacturer: meta.manufacturer
+            )
             let isAppleDisplayUsable = !isBuiltInUsable && isUsableAppleDisplayCamera(device, metadata: meta)
             let isAppleUsable = isBuiltInUsable || isAppleDisplayUsable
             let isExternalUsable = !isAppleUsable && isUsableExternalCamera(device, metadata: meta)

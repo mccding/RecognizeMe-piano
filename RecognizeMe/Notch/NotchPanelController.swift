@@ -73,8 +73,8 @@ final class NotchPanelController {
             defer: false
         )
         newPanel.isFloatingPanel = true
-        // Sit above the macOS menu bar so the black notch surface fuses seamlessly with the physical camera notch.
-        newPanel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+        // Centered floating enrollment sheet window level (does not cover the menu bar).
+        newPanel.level = .floating
         newPanel.backgroundColor = .clear
         newPanel.isOpaque = false
         newPanel.hasShadow = false

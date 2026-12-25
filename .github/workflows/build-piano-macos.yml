@@ -1,0 +1,124 @@
+name: Build Piano macOS Artifacts
+
+# Builds ad-hoc signed RecognizeMe.app and RecognizeMe.prefPane bundles for
+# Xiaomi Pad 8 Pro (UniXNU-piano / PianoCamera) and uploads them as workflow artifacts.
+# Trigger manually or on push to feat/piano-camera-native-ui / main.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/piano-camera-native-ui
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-piano-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-piano:
+    name: Build RecognizeMe.app & RecognizeMe.prefPane (arm64)
+    runs-on: macos-15
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          lfs: true
+
+      - name: Select latest available Xcode
+        run: |
+          set -euo pipefail
+          sw_vers
+          ls -ld /Applications/Xcode*.app || true
+          if [ -f Tools/ci_xcode_path.py ]; then
+            LATEST_XCODE="$(python3 Tools/ci_xcode_path.py)"
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
+
+      - name: Regenerate clean-room Face ID icons
+        run: |
+          set -euo pipefail
+          python3 Packaging/generate_piano_faceid_icon.py
+          test -f RecognizeMeSettings/Icons/PianoFaceID.icns
+          test -f RecognizeMe/Assets.xcassets/RecognizeMe.appiconset/Contents.json
+
+      - name: Build RecognizeMe.app (Release, arm64, ad-hoc)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project RecognizeMe.xcodeproj \
+            -scheme RecognizeMe \
+            -configuration Release \
+            -arch arm64 \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ENABLE_ENHANCED_SECURITY=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Build RecognizeMe.prefPane (Release, arm64, ad-hoc)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project RecognizeMe.xcodeproj \
+            -scheme RecognizeMeSettings \
+            -configuration Release \
+            -arch arm64 \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGN_IDENTITY="-" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            ENABLE_ENHANCED_SECURITY=NO \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Ad-hoc sign bundles with PianoCamera entitlements
+        run: |
+          set -euo pipefail
+          PRODUCTS="$RUNNER_TEMP/DerivedData/Build/Products/Release"
+          STAGE="$RUNNER_TEMP/piano-artifacts"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+
+          cp -R "$PRODUCTS/RecognizeMe.app" "$STAGE/RecognizeMe.app"
+          cp -R "$PRODUCTS/RecognizeMe.prefPane" "$STAGE/RecognizeMe.prefPane"
+
+          # Ad-hoc re-sign with stripped entitlements (zero hardened-process* keys).
+          codesign --force --deep --sign - \
+            --entitlements RecognizeMe/RecognizeMe.entitlements \
+            "$STAGE/RecognizeMe.app"
+          codesign --force --deep --sign - \
+            "$STAGE/RecognizeMe.prefPane"
+
+          # Verify zero hardened-process entitlements leaked into the final binary.
+          if codesign -d --entitlements - "$STAGE/RecognizeMe.app" 2>&1 | grep -q "hardened-process"; then
+            echo "::error::Forbidden hardened-process entitlement detected in RecognizeMe.app!"
+            exit 1
+          fi
+
+          COPYFILE_DISABLE=1 tar -czf "$STAGE/RecognizeMe-piano-arm64.tar.gz" \
+            -C "$STAGE" RecognizeMe.app RecognizeMe.prefPane
+          (
+            cd "$STAGE"
+            shasum -a 256 RecognizeMe-piano-arm64.tar.gz > SHA256SUMS
+            cat SHA256SUMS
+          )
+
+      - name: Upload RecognizeMe-piano artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: RecognizeMe-piano-arm64
+          path: |
+            ${{ runner.temp }}/piano-artifacts/RecognizeMe-piano-arm64.tar.gz
+            ${{ runner.temp }}/piano-artifacts/SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error

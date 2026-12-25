@@ -392,8 +392,21 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate, @preconcurren
 
     // MARK: - Lifecycle & Public Actions
 
+    /// Disabled in RecognizeMe-piano fork so upstream auto-updates never overwrite PianoCamera patches.
+    static let isDisabledInPianoFork = true
+
     @discardableResult
     func start(performInitialBackgroundCheck: Bool = true) -> Bool {
+        _ = performInitialBackgroundCheck
+        if Self.isDisabledInPianoFork {
+            recordAudit(
+                event: "updater_disabled_piano_fork",
+                outcome: "info",
+                detail: "preservedVersion=\(currentVersion) reason=upstream_sparkle_hard_disabled"
+            )
+            auditLog.flush()
+            return false
+        }
         if isStarted { return true }
         guard let controller = updaterController else { return false }
 
@@ -443,6 +456,14 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate, @preconcurren
 
     @discardableResult
     func checkForUpdatesFromUser() -> SparkleManualCheckOutcome {
+        if Self.isDisabledInPianoFork {
+            recordAudit(
+                event: "manual_check_disabled_piano_fork",
+                outcome: "info",
+                detail: "preservedVersion=\(currentVersion) reason=upstream_sparkle_hard_disabled"
+            )
+            return .failed
+        }
         if isPresentingStartErrorAlert {
             if !isScreenLockedProvider() {
                 NSApp.activate(ignoringOtherApps: true)
@@ -550,6 +571,7 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate, @preconcurren
     // MARK: - Screen Unlock Deferral Callback (Routed From LockScreenSessionMonitor)
 
     func handleScreenUnlocked() {
+        guard !Self.isDisabledInPianoFork else { return }
         guard isStarted, let controller = updaterController, !isScreenLockedProvider() else { return }
         if pendingDeferredReminderOnUnlock {
             pendingDeferredReminderOnUnlock = false
@@ -619,6 +641,7 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate, @preconcurren
 
     func allowedChannels(for updater: SPUUpdater) -> Set<String> {
         _ = updater
+        guard !Self.isDisabledInPianoFork else { return [] }
         return SparkleUpdatePolicy.allowedChannels(
             receivePrereleaseUpdates: prereleaseUpdatesEnabledProvider()
         )
@@ -626,6 +649,7 @@ final class SparkleUpdateController: NSObject, SPUUpdaterDelegate, @preconcurren
 
     func feedURLString(for updater: SPUUpdater) -> String? {
         _ = updater
+        guard !Self.isDisabledInPianoFork else { return nil }
         #if DEBUG
         if let override = ProcessInfo.processInfo.environment["RECOGNIZEME_SPARKLE_FEED_URL"],
            !override.isEmpty {

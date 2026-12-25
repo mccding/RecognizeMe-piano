@@ -10,6 +10,7 @@
 
 import Darwin
 import Foundation
+import os
 import Security
 import Synchronization
 
@@ -161,6 +162,23 @@ nonisolated enum RecognizeMeKeychainLookupDiagnostic: Equatable, Sendable {
 /// plus per-item legacy-cleanup tracking to avoid redundant file-keychain `SecItemDelete` IPC on writes.
 nonisolated final class SystemRecognizeMeKeychainBackend: RecognizeMeKeychainBackend, Sendable {
     static let shared = SystemRecognizeMeKeychainBackend()
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "Keychain")
+
+    /// Error codes indicating Data Protection Keychain / SEP is unavailable on this host
+    /// or build (non-SEP hardware, unentitled ad-hoc build, or unavailable `secd` class).
+    /// Auth/interaction failures (`errSecInteractionNotAllowed`, `errSecAuthFailed`) are
+    /// deliberately NOT included so locked-screen checks remain fail-closed.
+    static func shouldFallbackToLegacyKeychain(for status: OSStatus) -> Bool {
+        switch status {
+        case errSecMissingEntitlement, // -34018
+             errSecNotAvailable,       // -25291 (no SEP / keychain service unavailable)
+             errSecUnimplemented,      // -4
+             -25320:                   // errSecNoSuchClass on older/non-SEP secd
+            return true
+        default:
+            return false
+        }
+    }
 
     private struct ItemKey: Hashable, Sendable {
         let service: String
@@ -215,9 +233,11 @@ nonisolated final class SystemRecognizeMeKeychainBackend: RecognizeMeKeychainBac
     /// Updates cached Data Protection Keychain capability from a Security.framework result.
     /// Note: on macOS 27.3 unprofiled builds, `SecItemCopyMatching(DP=true)` returns `-25300`
     /// (`errSecItemNotFound`) while `SecItemAdd(DP=true)` returns `-34018` (`errSecMissingEntitlement`).
+    /// On non-SEP hosts `secd` may also return `-25291` (`errSecNotAvailable`) or `-4` (`errSecUnimplemented`).
     /// Never promote `cachedDataProtectionSupport` to `true` on `errSecItemNotFound`.
     func recordDataProtectionProbeStatus(_ status: OSStatus) {
-        if status == errSecMissingEntitlement {
+        if Self.shouldFallbackToLegacyKeychain(for: status) {
+            Self.logger.notice("Data Protection Keychain unavailable (status=\(status)); falling back to login file-based Keychain.")
             cachedDataProtectionSupport.withLock { $0 = false }
         } else if status == errSecSuccess {
             cachedDataProtectionSupport.withLock {
@@ -225,6 +245,8 @@ nonisolated final class SystemRecognizeMeKeychainBackend: RecognizeMeKeychainBac
                     $0 = true
                 }
             }
+        } else if status != errSecItemNotFound {
+            Self.logger.warning("Unexpected Data Protection Keychain OSStatus=\(status) (no fallback triggered).")
         }
     }
 
@@ -466,7 +488,7 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
             backend.purgeStaleLegacyDuplicate(service: service, account: account)
             return errSecSuccess
         }
-        if dpStatus == errSecMissingEntitlement {
+        if SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dpStatus) {
             return backend.upsert(
                 service: service,
                 account: account,
@@ -483,7 +505,7 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
     /// without consulting or migrating legacy file-keychain items so downstream security gates fail closed.
     func load() -> (status: OSStatus, data: Data?) {
         let dp = backend.loadData(service: service, account: account, dataProtection: true)
-        if dp.status == errSecMissingEntitlement {
+        if SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dp.status) {
             return backend.loadData(service: service, account: account, dataProtection: false)
         }
         return dp
@@ -497,7 +519,7 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
         if dp.status == errSecSuccess {
             return (dp.status, dp.data, nil)
         }
-        if dp.status == errSecMissingEntitlement {
+        if SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dp.status) {
             let legacy = backend.loadData(service: service, account: account, dataProtection: false)
             if legacy.status == errSecSuccess {
                 return (legacy.status, legacy.data, nil)
@@ -506,13 +528,13 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
                 return (
                     legacy.status,
                     nil,
-                    .checkedBothStoresAbsent(dpStatus: errSecMissingEntitlement, legacyStatus: errSecItemNotFound)
+                    .checkedBothStoresAbsent(dpStatus: dp.status, legacyStatus: errSecItemNotFound)
                 )
             }
             return (
                 legacy.status,
                 nil,
-                .checkedSingleStoreMissed(queriedStore: "legacy", alternateStoreState: "dp_unentitled")
+                .checkedSingleStoreMissed(queriedStore: "legacy", alternateStoreState: "dp_unavailable_\(dp.status)")
             )
         }
         if dp.status == errSecItemNotFound {
@@ -547,7 +569,7 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
     /// Strictly read-only existence check (ZERO writes, ZERO implicit migration).
     func exists() -> Bool {
         let dpStatus = backend.exists(service: service, account: account, dataProtection: true)
-        if dpStatus == errSecMissingEntitlement {
+        if SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dpStatus) {
             return backend.exists(service: service, account: account, dataProtection: false) == errSecSuccess
         }
         return dpStatus == errSecSuccess
@@ -557,7 +579,7 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
     func delete() -> OSStatus {
         let dpStatus = backend.delete(service: service, account: account, dataProtection: true)
         let legacyStatus = backend.delete(service: service, account: account, dataProtection: false)
-        if dpStatus != errSecSuccess && dpStatus != errSecItemNotFound && dpStatus != errSecMissingEntitlement {
+        if dpStatus != errSecSuccess && dpStatus != errSecItemNotFound && !SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dpStatus) {
             return dpStatus
         }
         if legacyStatus != errSecSuccess && legacyStatus != errSecItemNotFound {

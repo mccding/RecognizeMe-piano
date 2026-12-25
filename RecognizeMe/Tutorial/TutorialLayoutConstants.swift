@@ -38,13 +38,8 @@ enum TutorialLayoutConstants {
     static let iconPaddingTop: CGFloat = 16.0
     static let iconPaddingBottom: CGFloat = 16.0
 
-    // MARK: - CAML Animation Driver
+    // MARK: - Clean-Room Tutorial Animation Driver
 
-    static let animationResourceName = "faceAnimation_03"
-    static let animationResourceExtension = "ca"
-    static let animationStartStateName = "Start"
-    static let animationTerminalStateName = "Finish"
-    static let animationTransitionSpeed: Float = 1.0
     static let animationDwellDuration: Duration = .seconds(1)
 
     // MARK: - Content

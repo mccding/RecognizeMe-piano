@@ -68,7 +68,7 @@
 	<key>NSPrefPaneAllowsXAppleSystemPreferencesURLScheme</key>
 	<true/>
 	<key>NSPrefPaneIconFile</key>
-	<string>RecognizeMePrefPane.icns</string>
+	<string>PianoFaceID.icns</string>
 	<key>NSPrefPaneIconLabel</key>
 	<string>RecognizeMe</string>
 	<key>NSPrefPaneMinimumWidth</key>

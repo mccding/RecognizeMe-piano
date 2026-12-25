@@ -50,6 +50,9 @@ nonisolated struct LockScreenIslandConfiguration: Equatable, Sendable {
     /// Whether illuminating Edge Light should temporarily boost display brightness to maximum and restore on extinguish.
     /// Enabled in RecognizeMe production (`LockScreenUnlockAgent`); disabled in automated test/preview harnesses.
     var manageEdgeLightDisplayBrightness: Bool = false
+    /// Routes lock-screen Face ID states to `piano-island-faceid` over `~/Library/Caches/PianoIsland/s.sock`
+    /// and suppresses RecognizeMe's built-in lock-screen notch `NSPanel` to prevent double-island overlap.
+    var useExternalPianoIslandIPC: Bool = true
 }
 
 /// Helper target bridging `CADisplayLink` `@objc` selector callbacks into `@MainActor LockScreenIslandController`.
@@ -76,6 +79,7 @@ final class LockScreenIslandController {
     let viewModel: LockScreenIslandViewModel
     let soundFeedback: LockScreenSoundFeedback
     let animationEngine: LockScreenAnimationEngine
+    let pianoIslandIPC = PianoIslandIPCClient()
 
     /// Monotonic counter used ONLY to cancel biometric right-wing lifecycle timers (spinner/shake/carousel/success dwell),
     /// NEVER to cancel or reset an in-flight container geometry transition (Report 66 §6 E1 interrupt continuity).
@@ -113,7 +117,10 @@ final class LockScreenIslandController {
     }
 
     var isVisibleOnLockScreen: Bool {
-        panelController.isVisible && viewModel.state != .hidden
+        if configuration.useExternalPianoIslandIPC {
+            return isStarted && viewModel.state != .hidden
+        }
+        return panelController.isVisible && viewModel.state != .hidden
     }
 
     init(configuration: LockScreenIslandConfiguration = LockScreenIslandConfiguration()) {
@@ -165,6 +172,18 @@ final class LockScreenIslandController {
         guard !isStarted else { return }
         isStarted = true
 
+        if configuration.useExternalPianoIslandIPC {
+            // Built-in lock-screen notch overlay is silenced in favor of `piano-island-faceid`.
+            // Keep `LockScreenSpaceManager` type intact without allocating an unused Space 401.
+            if configuration.followSystemLockState {
+                sessionMonitor.start()
+                if sessionMonitor.snapshot.shouldPresentLockIsland {
+                    presentAlreadyLockedForWake()
+                }
+            }
+            return
+        }
+
         if configuration.attachToCGSSpace {
             lastSpaceAudit = spaceManager.prepareSpace()
         }
@@ -184,6 +203,9 @@ final class LockScreenIslandController {
     }
 
     func stop() {
+        if configuration.useExternalPianoIslandIPC {
+            pianoIslandIPC.send(state: .dismiss)
+        }
         cancelLifecycleOnly()
         geometryWaitTask?.cancel()
         geometryWaitTask = nil
@@ -202,6 +224,9 @@ final class LockScreenIslandController {
     /// regains physical console ownership after Fast User Switching.
     func refreshForConsoleActivation() {
         guard isStarted else { return }
+        if configuration.useExternalPianoIslandIPC {
+            return
+        }
         if configuration.attachToCGSSpace {
             lastSpaceAudit = spaceManager.prepareSpace()
             panelController.reattachOffscreenPanelsToSpaceIfNeeded()
@@ -257,6 +282,7 @@ final class LockScreenIslandController {
         tint: Double = LockScreenEdgeLightSpec.defaultNormalizedTint,
         animated: Bool = true
     ) -> LockScreenEdgeLightPanelDiagnostics? {
+        guard !configuration.useExternalPianoIslandIPC else { return nil }
         let islandPrimaryWindowNumber = panelController.diagnostics()?.primaryWindowNumber
         return edgeLightController.show(
             metrics: viewModel.metrics,
@@ -302,6 +328,12 @@ final class LockScreenIslandController {
         if let injectedFailure = presentationFailureOverrideForTesting {
             lastPresentationFailure = injectedFailure
             return false
+        }
+        if configuration.useExternalPianoIslandIPC {
+            pianoIslandIPC.beginSession()
+            viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
+            setViewModelState(targetState)
+            return true
         }
         let lockEventTime = eventMediaTime ?? CACurrentMediaTime()
         let lockEventMs = lockEventTime * 1000.0
@@ -377,6 +409,12 @@ final class LockScreenIslandController {
             lastPresentationFailure = injectedFailure
             return false
         }
+        if configuration.useExternalPianoIslandIPC {
+            pianoIslandIPC.beginSession()
+            viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
+            setViewModelState(targetState)
+            return true
+        }
         geometryWaitTask?.cancel()
         geometryWaitTask = nil
 
@@ -447,6 +485,12 @@ final class LockScreenIslandController {
         metrics resolved: LockScreenIslandMetrics,
         targetState: LockScreenIslandState = .idle
     ) {
+        if configuration.useExternalPianoIslandIPC {
+            pianoIslandIPC.beginSession()
+            viewModel.metrics = resolved
+            setViewModelState(targetState)
+            return
+        }
         isUnlockChoreographyActive = false
         viewModel.isUnlocking = false
         viewModel.metrics = resolved
@@ -514,6 +558,15 @@ final class LockScreenIslandController {
             hasPendingLock = false
         }
 
+        if configuration.useExternalPianoIslandIPC {
+            viewModel.isUnlocking = false
+            isUnlockChoreographyActive = false
+            if terminalState == .hidden {
+                pianoIslandIPC.send(state: .dismiss)
+            }
+            viewModel.state = terminalState
+            return
+        }
         guard panelController.isVisible || viewModel.state != .hidden || hasPendingLock else {
             viewModel.state = terminalState
             viewModel.snapToCollapsed()
@@ -532,6 +585,17 @@ final class LockScreenIslandController {
     /// opens the left padlock (`lock.open.fill`), draws the green checkmark if unlocked via Face ID (or keeps
     /// the calm glyph if unlocked via Touch ID / password), plays `unlock.caf` on the desktop, and retracts.
     func completeUnlockIntoDesktop(showFaceSuccess: Bool) {
+        if configuration.useExternalPianoIslandIPC {
+            cancelLifecycleOnly()
+            if showFaceSuccess {
+                setViewModelState(.success)
+            } else {
+                pianoIslandIPC.send(state: .dismiss)
+            }
+            viewModel.state = .hidden
+            return
+        }
+
         let now = CACurrentMediaTime()
         cancelLifecycleOnly()
 
@@ -569,6 +633,9 @@ final class LockScreenIslandController {
 
     /// Immediately hides the island with zero unlock sound (used when disabling RecognizeMe in settings or uninstalling).
     func hideSilently() {
+        if configuration.useExternalPianoIslandIPC {
+            pianoIslandIPC.send(state: .dismiss)
+        }
         cancelLifecycleOnly()
         geometryWaitTask?.cancel()
         geometryWaitTask = nil
@@ -588,6 +655,29 @@ final class LockScreenIslandController {
         if viewModel.state != newState {
             viewModel.state = newState
             stateEnteredMediaTime = CACurrentMediaTime()
+            if configuration.useExternalPianoIslandIPC {
+                emitIPCState(for: newState)
+            }
+        }
+    }
+
+    private func emitIPCState(for islandState: LockScreenIslandState) {
+        switch islandState {
+        case .hidden:
+            pianoIslandIPC.send(state: .dismiss)
+        case .idle, .authenticating, .carousel:
+            pianoIslandIPC.send(state: .scanning, hint: .look)
+        case .spinner, .converging:
+            pianoIslandIPC.send(state: .verifying, hint: .look)
+        case .success:
+            pianoIslandIPC.send(state: .succeeded)
+        case .finishing:
+            // Terminal success already delivered in `.success`; let server dwell & retract smoothly.
+            break
+        case .failure:
+            pianoIslandIPC.send(state: .failed, hint: .retry)
+        case .yielded:
+            pianoIslandIPC.send(state: .lockout, hint: .passcode)
         }
     }
 
@@ -795,6 +885,11 @@ final class LockScreenIslandController {
         validatedMetrics: LockScreenIslandMetrics? = nil,
         eventMediaTime: CFTimeInterval
     ) {
+        if configuration.useExternalPianoIslandIPC {
+            viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
+            setViewModelState(targetState)
+            return
+        }
         isUnlockChoreographyActive = false
         viewModel.isUnlocking = false
         soundFeedback.preloadIfNeeded()
@@ -821,6 +916,10 @@ final class LockScreenIslandController {
     }
 
     private func ensureMountedAtLockPillIfNeeded(_ activeState: LockScreenIslandState) {
+        if configuration.useExternalPianoIslandIPC {
+            setViewModelState(activeState)
+            return
+        }
         isUnlockChoreographyActive = false
         viewModel.isUnlocking = false
         if !panelController.isVisible {

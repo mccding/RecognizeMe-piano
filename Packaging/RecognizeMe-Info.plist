@@ -4,18 +4,12 @@
 <dict>
 	<key>LSRequiresNativeExecution</key>
 	<true/>
-	<key>SUFeedURL</key>
-	<string>https://github.com/RyouDYFZ/RecognizeMe/releases/latest/download/appcast.xml</string>
-	<key>SUPublicEDKey</key>
-	<string>iGLXcdb/+/PkJJYIZBbb6DIo4kxZG6sl0I14M+0DFh4=</string>
 	<key>SUEnableAutomaticChecks</key>
-	<true/>
-	<key>SUScheduledCheckInterval</key>
-	<integer>86400</integer>
+	<false/>
 	<key>SUAutomaticallyUpdate</key>
-	<true/>
+	<false/>
 	<key>SUAllowsAutomaticUpdates</key>
-	<true/>
+	<false/>
 	<key>SUEnableSystemProfiling</key>
 	<false/>
 	<key>SUEnableJavaScript</key>

@@ -41,28 +41,27 @@ struct NotchCaptureView: View {
             bottomCornerRadius: currentBottomCorner
         )
 
-        ZStack(alignment: .top) {
-            // Pure-black morphing Notch silhouette with soft ambient shadow on screen.
-            // Keep blur radius & offset constant so CoreAnimation animates only shadow opacity.
+        // Centered native rounded-rectangle enrollment sheet (zero top-bezel black notch ears).
+        ZStack(alignment: .center) {
             panelShape
-                .fill(Color.black)
+                .fill(.regularMaterial)
+                .overlay(
+                    panelShape
+                        .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1.0)
+                )
                 .shadow(
-                    color: Color.black.opacity(expanded ? 0.52 : 0.0),
-                    radius: 24,
+                    color: Color.black.opacity(expanded ? 0.34 : 0.0),
+                    radius: 26,
                     x: 0,
                     y: 12
                 )
 
-            // Capture content clipped smoothly inside the morphing black notch silhouette.
+            // Capture content centered cleanly inside the rounded enrollment sheet.
             VStack(spacing: 0) {
-                // Top forehead space that fuses with the physical camera notch.
                 Spacer()
                     .frame(height: metrics.topCameraClearance)
 
-                // 1. Rounded-rectangle live camera preview (`aspectFill`, NOT clipped to circle)
-                //    + Gaussian blur starting ONLY once all enrollment finishes (`.saved`, never during
-                //      the `"Look straight ahead."` / `.saving` prompt!)
-                //    + unified Liquid Glass ring & checkmark.
+                // 1. Rounded-square live camera preview + clean-room 60-tick green progress ring + checkmark.
                 ZStack {
                     let shouldBlurPreview = (coordinator.phase == .saved)
 
@@ -124,15 +123,15 @@ struct NotchCaptureView: View {
 
                 Spacer(minLength: 0)
             }
-            .frame(width: metrics.expandedBodyWidth, height: metrics.expandedHeight, alignment: .top)
+            .frame(width: metrics.expandedBodyWidth, height: metrics.expandedHeight, alignment: .center)
             .opacity(contentVisible ? 1.0 : 0.0)
-            .scaleEffect(contentVisible ? 1.0 : 0.92, anchor: .top)
+            .scaleEffect(contentVisible ? 1.0 : 0.94, anchor: .center)
             .clipShape(panelShape)
         }
         .frame(
             width: metrics.panelWindowFrame.width,
             height: metrics.panelWindowFrame.height,
-            alignment: .top
+            alignment: .center
         )
         .environment(\.colorScheme, .dark)
         .animation(

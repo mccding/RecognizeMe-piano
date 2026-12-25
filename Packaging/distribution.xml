@@ -5,9 +5,6 @@
     <options customize="allow" require-scripts="false" hostArchitectures="__HOST_ARCHITECTURES__" rootVolumeOnly="true"/>
     <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
 
-    <background file="background-light.tiff" mime-type="image/tiff" alignment="bottomleft" scaling="none"/>
-    <background-darkAqua file="background-dark.tiff" mime-type="image/tiff" alignment="bottomleft" scaling="none"/>
-
     <welcome file="welcome.html" mime-type="text/html"/>
     <readme file="readme.html" mime-type="text/html"/>
     <license file="license.html" mime-type="text/html"/>

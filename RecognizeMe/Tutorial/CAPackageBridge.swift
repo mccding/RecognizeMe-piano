@@ -3,8 +3,8 @@
 //  CAPackageBridge.swift
 //  RecognizeMe
 //
-//  Runtime bridge to QuartzCore's `CAPackage` and `CAStateController`
-//  used to load and drive `faceAnimation_03.ca`.
+//  Runtime bridge helper for QuartzCore Core Animation inspection.
+//  Upstream proprietary `.ca` archives have been removed from this fork.
 //
 
 import Foundation

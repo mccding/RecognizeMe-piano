@@ -16,9 +16,10 @@ This directory (`Contents/Resources/Licenses/`) accompanies the binary distribut
    - Converted from [`minchul/cvlface_adaface_ir50_webface4m`](https://huggingface.co/minchul/cvlface_adaface_ir50_webface4m) ([`mk-minchul/CVLface`](https://github.com/mk-minchul/CVLface), `MIT License`, Copyright © 2022 Minchul Kim; weights trained on **WebFace4M / WebFace260M** under academic non-commercial terms).
    - Full MIT notice, citation, and dataset terms: `FacePrintArcFace-NOTICE.md`
 
-4. **Bundled UI Animations, Sound Effects, Iconography & Verbatim System UI Terms (Excluded from GPL-3.0)**
-   - Bundled Core Animation packages (`faceAnimation_03.ca`, `LockScreenCA/*.ca`), sound effects (`Sounds/*.wav`, `Sounds/unlock.caf`), circular face glyph iconography, and verbatim system localization phrases are NOT licensed under GPL-3.0. All rights remain with their respective copyright holders (Apple Inc. / Alcove), and they are included solely for personal, non-commercial research and educational evaluation.
-   - RecognizeMe is an independent project and is not affiliated with or endorsed by Apple Inc.
+4. **Clean-Room Fork Iconography, Vector Ring & Verbatim System UI Terms**
+   - All 7 upstream `All Rights Reserved` UI animation, sound effect, and icon archive paths (`faceAnimation_03.ca`, `LockScreenCA`, `Sounds`, `RecognizeMe.icon`, `RecognizeMeBeta.icon`, `RecognizeMeSettings/Resources`, and `Packaging/resources/background-*.tiff`) have been physically removed from this fork.
+   - Replacement green gradient squircle Face ID icons (`RecognizeMe.appiconset`, `PianoFaceID.icns`) and the 60-tick SwiftUI `Canvas` enrollment ring are 100% clean-room original code/assets licensed under `GPL-3.0-only`.
+   - Verbatim macOS/iOS localization UI labels remain the property of Apple Inc. and are excluded from GPL-3.0 relicensing. RecognizeMe-piano is an independent project and is not affiliated with or endorsed by Apple Inc.
 
 5. **`Sparkle` macOS Update Framework (`MIT License` + External Permissive Notices)**
    - Embedded via Swift Package Manager from [`sparkle-project/Sparkle`](https://github.com/sparkle-project/Sparkle).
@@ -26,4 +27,4 @@ This directory (`Contents/Resources/Licenses/`) accompanies the binary distribut
 
 ---
 
-**Overall Non-Commercial Distribution Rule**: Because this application bundle includes non-commercial machine learning weights and excluded third-party reference assets, **the bundled application as a whole may NOT be used or redistributed for commercial purposes**. Anyone exercising `GPL-3.0` rights to distribute a commercial derivative of the source code must replace both model weight packages and all non-GPL assets.
+**Overall Non-Commercial Distribution Rule**: Because this application bundle includes non-commercial machine learning weights, **the bundled application as a whole may NOT be used or redistributed for commercial purposes**. Anyone exercising `GPL-3.0` rights to distribute a commercial derivative of the source code must remove and replace both model weight packages above.

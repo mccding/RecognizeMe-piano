@@ -29,9 +29,9 @@ nonisolated enum PianoIslandIPCState: String, Encodable, Sendable {
 
     var isTerminal: Bool {
         switch self {
-        case .succeeded, .failed, .dismiss:
+        case .succeeded, .failed, .lockout, .dismiss:
             return true
-        case .scanning, .verifying, .lockout:
+        case .scanning, .verifying:
             return false
         }
     }
@@ -93,8 +93,8 @@ nonisolated final class PianoIslandIPCClient: @unchecked Sendable {
     }
 
     /// Sends a v1 JSON event frame asynchronously (100% fail-silent if server is offline).
-    /// If the previous event in this session was terminal (`succeeded` / `failed` / `dismiss`),
-    /// sending a non-dismiss state automatically rolls a new session UUID so the server accepts it.
+    /// If the previous event in this session was terminal (`succeeded` / `failed` / `lockout` / `dismiss`),
+    /// sending any state other than a redundant `dismiss` automatically rolls a new session UUID so the server accepts it.
     func send(
         state newState: PianoIslandIPCState,
         hint: PianoIslandIPCHint? = nil,
@@ -114,7 +114,7 @@ nonisolated final class PianoIslandIPCClient: @unchecked Sendable {
 
         let envelope: PianoIslandIPCPayload? = state.withLock { s in
             if s.sessionTerminated {
-                if newState == .dismiss || newState == .succeeded {
+                if newState == .dismiss && (s.lastState == nil || s.lastState == .dismiss) {
                     return nil
                 }
                 s.sessionID = UUID().uuidString

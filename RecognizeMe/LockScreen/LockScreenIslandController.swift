@@ -665,8 +665,11 @@ final class LockScreenIslandController {
         switch islandState {
         case .hidden:
             pianoIslandIPC.send(state: .dismiss)
-        case .idle, .authenticating, .carousel:
+        case .idle, .authenticating:
             pianoIslandIPC.send(state: .scanning, hint: .look)
+        case .carousel:
+            // Preserve Track 1's 0.77 s failure shake/retract animation without cutting it off at +0.50 s.
+            break
         case .spinner, .converging:
             pianoIslandIPC.send(state: .verifying, hint: .look)
         case .success:

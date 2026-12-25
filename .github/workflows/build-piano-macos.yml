@@ -21,7 +21,8 @@ concurrency:
 jobs:
   build-piano:
     name: Build RecognizeMe.app & RecognizeMe.prefPane (arm64)
-    runs-on: macos-15
+    # `RecognizeMe.xcodeproj/project.xcproj` uses Xcode 27 JSON project format & Swift 6.2.
+    runs-on: xcode-27
     timeout-minutes: 35
 
     steps:
@@ -30,6 +31,11 @@ jobs:
         with:
           submodules: recursive
           lfs: true
+
+      - name: Pull Git LFS assets in submodules
+        run: |
+          set -euo pipefail
+          git submodule foreach --recursive 'git lfs pull'
 
       - name: Select latest available Xcode
         run: |
@@ -81,7 +87,11 @@ jobs:
             DEVELOPMENT_TEAM="" \
             build
 
-      - name: Ad-hoc sign bundles with PianoCamera entitlements
+      - name: Sign bundles with optional fixed identity (fallback ad-hoc) and PianoCamera entitlements
+        env:
+          PIANO_CODESIGN_P12_BASE64: ${{ secrets.PIANO_CODESIGN_P12_BASE64 }}
+          PIANO_CODESIGN_P12_PASSWORD: ${{ secrets.PIANO_CODESIGN_P12_PASSWORD }}
+          PIANO_CODESIGN_IDENTITY: ${{ secrets.PIANO_CODESIGN_IDENTITY }}
         run: |
           set -euo pipefail
           PRODUCTS="$RUNNER_TEMP/DerivedData/Build/Products/Release"
@@ -92,18 +102,61 @@ jobs:
           cp -R "$PRODUCTS/RecognizeMe.app" "$STAGE/RecognizeMe.app"
           cp -R "$PRODUCTS/RecognizeMe.prefPane" "$STAGE/RecognizeMe.prefPane"
 
-          # Ad-hoc re-sign with stripped entitlements (zero hardened-process* keys).
-          codesign --force --deep --sign - \
+          SIGN_ID="-"
+          KEYCHAIN_ARGS=()
+          if [ -n "${PIANO_CODESIGN_P12_BASE64:-}" ] || [ -n "${PIANO_CODESIGN_P12_PASSWORD:-}" ]; then
+            if [ -z "${PIANO_CODESIGN_P12_BASE64:-}" ] || [ -z "${PIANO_CODESIGN_P12_PASSWORD:-}" ]; then
+              echo "::error::Both PIANO_CODESIGN_P12_BASE64 and PIANO_CODESIGN_P12_PASSWORD must be set together."
+              exit 1
+            fi
+            SIGNING_TMP="$RUNNER_TEMP/piano-signing-tmp"
+            KEYCHAIN_PATH="$RUNNER_TEMP/piano-signing.keychain-db"
+            KEYCHAIN_PASSWORD="$(openssl rand -hex 32)"
+            echo "::add-mask::$KEYCHAIN_PASSWORD"
+            rm -rf "$SIGNING_TMP"
+            mkdir -p -m 700 "$SIGNING_TMP"
+            P12_PATH="$SIGNING_TMP/signing.p12"
+            printf '%s' "$PIANO_CODESIGN_P12_BASE64" | tr -d '[:space:]' | base64 --decode > "$P12_PATH"
+            chmod 600 "$P12_PATH"
+
+            security delete-keychain "$KEYCHAIN_PATH" >/dev/null 2>&1 || true
+            security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+            security import "$P12_PATH" -k "$KEYCHAIN_PATH" -f pkcs12 -P "$PIANO_CODESIGN_P12_PASSWORD" \
+              -T /usr/bin/codesign -T /usr/bin/security
+            rm -f "$P12_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH" >/dev/null
+
+            if [ -n "${PIANO_CODESIGN_IDENTITY:-}" ]; then
+              SIGN_ID="$PIANO_CODESIGN_IDENTITY"
+            else
+              SIGN_ID="$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | sed -n 's/.*"\([^"]*\)".*/\1/p' | head -n 1)"
+            fi
+            if [ -z "$SIGN_ID" ]; then
+              echo "::error::No valid codesigning identity found in imported temporary keychain."
+              exit 1
+            fi
+            KEYCHAIN_ARGS=(--keychain "$KEYCHAIN_PATH")
+            echo "Using fixed codesigning identity from secrets: $SIGN_ID"
+          else
+            echo "No signing secrets configured; falling back to ad-hoc signing (--sign -)."
+          fi
+
+          # Sign both bundles with stripped entitlements (zero hardened-process* keys).
+          codesign --force --deep --sign "$SIGN_ID" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} \
             --entitlements RecognizeMe/RecognizeMe.entitlements \
             "$STAGE/RecognizeMe.app"
-          codesign --force --deep --sign - \
+          codesign --force --deep --sign "$SIGN_ID" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} \
             "$STAGE/RecognizeMe.prefPane"
 
-          # Verify zero hardened-process entitlements leaked into the final binary.
-          if codesign -d --entitlements - "$STAGE/RecognizeMe.app" 2>&1 | grep -q "hardened-process"; then
-            echo "::error::Forbidden hardened-process entitlement detected in RecognizeMe.app!"
-            exit 1
-          fi
+          # Verify zero hardened-process entitlements leaked into either final bundle.
+          for BUNDLE in "$STAGE/RecognizeMe.app" "$STAGE/RecognizeMe.prefPane"; do
+            if codesign -d --entitlements - "$BUNDLE" 2>&1 | grep -q "hardened-process"; then
+              echo "::error::Forbidden hardened-process entitlement detected in $BUNDLE!"
+              exit 1
+            fi
+          done
 
           COPYFILE_DISABLE=1 tar -czf "$STAGE/RecognizeMe-piano-arm64.tar.gz" \
             -C "$STAGE" RecognizeMe.app RecognizeMe.prefPane
@@ -122,3 +175,11 @@ jobs:
             ${{ runner.temp }}/piano-artifacts/SHA256SUMS
           retention-days: 14
           if-no-files-found: error
+
+      - name: Cleanup temporary signing keychain
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/piano-signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/piano-signing.keychain-db" >/dev/null 2>&1 || true
+          fi
+          rm -rf "$RUNNER_TEMP/piano-signing-tmp"

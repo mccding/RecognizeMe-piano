@@ -37,6 +37,7 @@ SOURCES=(
   "$ROOT/RecognizeMe/LockScreen/LockScreenSoundFeedback.swift"
   "$ROOT/RecognizeMe/LockScreen/LockScreenCAGlyphViews.swift"
   "$ROOT/RecognizeMe/LockScreen/LockScreenIslandViews.swift"
+  "$ROOT/RecognizeMe/LockScreen/PianoIslandIPCClient.swift"
   "$ROOT/RecognizeMe/LockScreen/LockScreenIslandController.swift"
   "$ROOT/Tools/LockScreenIslandDriver/LockScreenCAGlyphViews+Deterministic.swift"
   "$ROOT/Tools/LockScreenIslandDriver/main.swift"
@@ -91,9 +92,13 @@ build_bundle() {
   echo "Compiling $APP_NAME ($BUNDLE_ID)..."
   swiftc "${SWIFT_FLAGS[@]}" "${SOURCES[@]}" -o "$MACOS_DIR/$APP_NAME"
 
-  cp -R "$ROOT/Resources/LockScreenCA" "$RES_DIR/LockScreenCA"
-  mkdir -p "$RES_DIR/Sounds"
-  cp -p "$ROOT/Resources/Sounds/unlock.caf" "$RES_DIR/Sounds/unlock.caf"
+  if [[ -d "$ROOT/Resources/LockScreenCA" ]]; then
+    cp -R "$ROOT/Resources/LockScreenCA" "$RES_DIR/LockScreenCA"
+  fi
+  if [[ -f "$ROOT/Resources/Sounds/unlock.caf" ]]; then
+    mkdir -p "$RES_DIR/Sounds"
+    cp -p "$ROOT/Resources/Sounds/unlock.caf" "$RES_DIR/Sounds/unlock.caf"
+  fi
 
   cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

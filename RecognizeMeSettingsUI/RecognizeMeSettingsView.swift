@@ -177,7 +177,7 @@ private struct FaceIDHeaderSectionView: View {
                         .font(.headline)
                         .foregroundStyle(.primary)
 
-                    Text("2D RGB front camera (PianoCamera) without Secure Enclave (SEP) or infrared TrueDepth hardware. Convenience lock-screen unlock only; always keep your macOS login password active.")
+                    Text(L10n.string("pane.header.securityDisclosure"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -334,7 +334,7 @@ private struct FaceEnrollmentSectionView: View {
                     }
                     .fixedSize()
                 } label: {
-                    Label("Set Up Face ID", systemImage: "faceid")
+                    Label(L10n.string("pane.face.setUpAction"), systemImage: "faceid")
                         .foregroundStyle(.primary)
                 }
             } else if model.canOfferEnrollment && model.canAddAlternateFace {
@@ -344,19 +344,19 @@ private struct FaceEnrollmentSectionView: View {
                     }
                     .fixedSize()
                 } label: {
-                    Label("Alternate Appearance", systemImage: "person.badge.plus")
+                    Label(L10n.string("pane.face.alternateAppearanceAction"), systemImage: "person.badge.plus")
                         .foregroundStyle(.primary)
                 }
             }
 
             if let resetTarget = alternateFace ?? primaryFace {
                 LabeledContent {
-                    Button("Reset Face ID", role: .destructive) {
+                    Button(L10n.string("pane.face.resetAction"), role: .destructive) {
                         model.pendingConfirmation = .deleteFace(resetTarget)
                     }
                     .fixedSize()
                 } label: {
-                    Label("Reset Enrolled Face", systemImage: "arrow.counterclockwise")
+                    Label(L10n.string("pane.face.resetRowLabel"), systemImage: "arrow.counterclockwise")
                         .foregroundStyle(.primary)
                 }
             }
@@ -451,7 +451,7 @@ private struct UseFaceIDForSectionView: View {
                 }
             }
         } header: {
-            Text("Use Face ID For")
+            Text(L10n.string("pane.useFor.sectionTitle"))
         }
     }
 }
@@ -594,7 +594,7 @@ private struct AttentionAndLightSectionView: View {
                 }
             }
         } header: {
-            Text("Attention & Ambient Light")
+            Text(L10n.string("pane.attention.sectionTitle"))
         }
     }
 }
@@ -734,7 +734,7 @@ private struct PermissionsAndDiagnosticsSectionView: View {
                     onCopyLink: { model.copyLinkToPasteboard(SettingsViewModel.authorProfileURL) }
                 )
             } label: {
-                Label("Permissions & Diagnostics", systemImage: "checkmark.shield")
+                Label(L10n.string("pane.permissionsDiagnostics.sectionTitle"), systemImage: "checkmark.shield")
                     .font(.body)
             }
         } footer: {
@@ -748,7 +748,7 @@ private struct SettingsFooterView: View {
 
     private var actionButtons: some View {
         HStack(spacing: 8) {
-            Text("Auto-update disabled (Piano fork)")
+            Text(L10n.string("pane.footer.updatesDisabledPianoFork"))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
                 .fixedSize()

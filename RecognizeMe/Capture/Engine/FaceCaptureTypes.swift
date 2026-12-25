@@ -453,13 +453,24 @@ nonisolated enum PianoCameraTrust {
     }
 
     private static func extractBundleURL(from raw: Any?) -> URL? {
+        let candidate: String?
         if let dict = raw as? [String: Any], let rel = dict["relative"] as? String {
-            return URL(string: rel) ?? URL(fileURLWithPath: rel)
+            candidate = rel
+        } else if let str = raw as? String {
+            candidate = str
+        } else {
+            candidate = nil
         }
-        if let str = raw as? String {
-            return URL(string: str) ?? URL(fileURLWithPath: str)
+        guard let path = candidate, !path.isEmpty else {
+            return nil
         }
-        return nil
+        if path.hasPrefix("/") {
+            return URL(fileURLWithPath: path)
+        }
+        guard let url = URL(string: path), url.isFileURL else {
+            return nil
+        }
+        return url
     }
 
     private static func normalizedCDHashData(from raw: Any?) -> Data? {

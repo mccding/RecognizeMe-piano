@@ -158,20 +158,20 @@ jobs:
             fi
           done
 
-          COPYFILE_DISABLE=1 tar -czf "$STAGE/RecognizeMe-piano-arm64.tar.gz" \
+          COPYFILE_DISABLE=1 tar -czf "$STAGE/mccding-arm64.tar.gz" \
             -C "$STAGE" RecognizeMe.app RecognizeMe.prefPane
           (
             cd "$STAGE"
-            shasum -a 256 RecognizeMe-piano-arm64.tar.gz > SHA256SUMS
+            shasum -a 256 mccding-arm64.tar.gz > SHA256SUMS
             cat SHA256SUMS
           )
 
-      - name: Upload RecognizeMe-piano artifacts
+      - name: Upload mccding artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: RecognizeMe-piano-arm64
+          name: mccding
           path: |
-            ${{ runner.temp }}/piano-artifacts/RecognizeMe-piano-arm64.tar.gz
+            ${{ runner.temp }}/piano-artifacts/mccding-arm64.tar.gz
             ${{ runner.temp }}/piano-artifacts/SHA256SUMS
           retention-days: 14
           if-no-files-found: error

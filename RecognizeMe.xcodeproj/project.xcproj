@@ -234,7 +234,7 @@
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "Packaging/RecognizeMe-Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "RecognizeMe",
+        "INFOPLIST_KEY_CFBundleDisplayName": "mccding",
         "INFOPLIST_KEY_LSApplicationCategoryType": "public.app-category.utilities",
         "INFOPLIST_KEY_LSUIElement": "YES",
         "INFOPLIST_KEY_NSCameraUsageDescription": "RecognizeMe uses the front camera to enroll your face and verify your identity on the lock screen.",

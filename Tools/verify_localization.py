@@ -43,6 +43,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCALIZABLE_PATH = REPO_ROOT / "RecognizeMeShared" / "Localizable.xcstrings"
 INFOPLIST_PATH = REPO_ROOT / "RecognizeMe" / "InfoPlist.xcstrings"
+SETTINGS_INFOPLIST_PATH = REPO_ROOT / "RecognizeMeSettings" / "InfoPlist.xcstrings"
 PROJ_PATH = REPO_ROOT / "RecognizeMe.xcodeproj" / "project.xcproj"
 PREFPANE_PLIST_PATH = REPO_ROOT / "Packaging" / "RecognizeMeSettings-Info.plist"
 
@@ -570,6 +571,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         verify_catalog(
             INFOPLIST_PATH,
+            enforce_semantic_key=False,
+        )
+        verify_catalog(
+            SETTINGS_INFOPLIST_PATH,
             enforce_semantic_key=False,
         )
         verify_project_localizations()

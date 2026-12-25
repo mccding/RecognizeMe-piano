@@ -38,6 +38,7 @@ final class CaptureCoordinator {
 
     var isNotchExpanded: Bool = false
     var isNotchContentVisible: Bool = false
+    var isAwaitingSheetStart: Bool = false
     var isCancellingCapture: Bool = false
     var previewLayer: AVCaptureVideoPreviewLayer? = nil
     var hasLiveCameraFrame: Bool = false
@@ -228,16 +229,27 @@ final class CaptureCoordinator {
         externalCameraIdentity = nil
         externalCameraConsentFlow.reset()
 
-        // Transition App window into calm Waiting State (with interactive Cancel button).
+        // Show the centered 440x380 intro sheet immediately WITHOUT starting FaceCaptureEngine
+        // or the 60s/120s timeout timers until the user explicitly clicks "Start".
         step = .capturing
+        isAwaitingSheetStart = true
         installCancelKeyMonitor()
+        presentAndExpandNotchPanel(runID: runID)
+    }
 
+    /// Invoked when the user clicks the blue "Start" button on the centered enrollment sheet.
+    @MainActor
+    func confirmSheetStart() {
+        guard step == .capturing, isAwaitingSheetStart else { return }
+        isAwaitingSheetStart = false
+        let runID = activeRunID
         let sessionContext = "role=\(enrollmentTarget.role.rawValue) anchor=\(notchMetrics.anchorKind == .physicalNotch ? "physicalNotch" : "topEdgeFallback")"
 
+        lifecycleTask?.cancel()
         lifecycleTask = Task { @MainActor [weak self] in
             guard let self else { return }
 
-            // Instantiate & start the decoupled FaceCaptureEngine ONLY now (never during Tutorial Page 1).
+            // Instantiate & start the decoupled FaceCaptureEngine ONLY after user clicks Start.
             let engine = self.captureEngine ?? FaceCaptureEngine(
                 configuration: .defaultMac,
                 sampleConsumer: self.sampleConsumer
@@ -285,6 +297,12 @@ final class CaptureCoordinator {
                     return
                 }
                 externalCameraIdentity = identity
+                if isNotchPresented {
+                    notchController.orderOut()
+                    isNotchPresented = false
+                    isNotchExpanded = false
+                    isNotchContentVisible = false
+                }
                 step = .confirmingExternalCamera
             }
         } onCancel: {
@@ -325,6 +343,7 @@ final class CaptureCoordinator {
             return
         }
         let wasConfirmingExternalCamera = step == .confirmingExternalCamera
+        isAwaitingSheetStart = false
         isCancellingCapture = true
         let lastFeedback = activeFeedback
         captureEngine?.recordSessionAudit(
@@ -387,6 +406,7 @@ final class CaptureCoordinator {
         isNotchPresented = false
         isNotchExpanded = false
         isNotchContentVisible = false
+        isAwaitingSheetStart = false
         isCancellingCapture = false
         step = .tutorial(page)
     }
@@ -410,6 +430,7 @@ final class CaptureCoordinator {
         isNotchPresented = false
         isNotchExpanded = false
         isNotchContentVisible = false
+        isAwaitingSheetStart = false
         isCancellingCapture = false
         step = .tutorial(.welcome)
     }
@@ -438,7 +459,9 @@ final class CaptureCoordinator {
             // External-camera consent is completed before the engine configures and exposes its preview layer.
             previewLayer = layer
             previewFollowDriver.reset()
-            presentAndExpandNotchPanel(runID: runID)
+            if !isNotchPresented {
+                presentAndExpandNotchPanel(runID: runID)
+            }
 
         case .firstFrameRendered:
             hasLiveCameraFrame = true
@@ -612,6 +635,7 @@ final class CaptureCoordinator {
         activeFeedback = nil
         currentInstruction = .savingEnrollment
         showCheckmark = false
+        isAwaitingSheetStart = false
 
         step = .capturing
         presentAndExpandNotchPanel(runID: runID)

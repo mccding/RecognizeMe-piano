@@ -23,7 +23,6 @@ struct NotchCaptureView: View {
     var language: AppLocaleOverride? = nil
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
-    @State private var hasStartedScan: Bool = false
 
     private static let appleBlue = Color(red: 0.039, green: 0.518, blue: 1.0) // #0A84FF
 
@@ -44,7 +43,7 @@ struct NotchCaptureView: View {
             bottomCornerRadius: currentBottomCorner
         )
 
-        let isIntroMode = !hasStartedScan && coordinator.phase != .saved
+        let isIntroMode = coordinator.isAwaitingSheetStart && coordinator.phase != .saved
         let shouldBlurPreview = (coordinator.phase == .saved)
         let cameraCircleDiameter: CGFloat = 148.0
 
@@ -151,7 +150,7 @@ struct NotchCaptureView: View {
                         if isIntroMode {
                             Button {
                                 withAnimation(.easeInOut(duration: 0.28)) {
-                                    hasStartedScan = true
+                                    coordinator.confirmSheetStart()
                                 }
                             } label: {
                                 Text(L10n.string("enroll.sheet.startButton", localeOverride: language))

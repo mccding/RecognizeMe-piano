@@ -43,7 +43,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         },
         "en-AU": {
@@ -229,7 +229,7 @@
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         },
         "zh-Hans": {
@@ -241,7 +241,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         }
       }
@@ -288,7 +288,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         },
         "en-AU": {
@@ -474,7 +474,7 @@
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID"
+            "value": "面容 ID"
           }
         }
       }

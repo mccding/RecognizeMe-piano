@@ -192,7 +192,7 @@ final class CaptureCoordinator {
             enrollmentTarget = replacement
             lazyRuntimeConsumer?.setTarget(replacement)
         }
-        returnToTutorial(.welcome)
+        startCapture()
     }
 
     func resolvedGuidance(language: AppLocaleOverride? = nil) -> GuidanceDisplayContent {

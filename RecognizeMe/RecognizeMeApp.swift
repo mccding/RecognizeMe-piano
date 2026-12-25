@@ -379,6 +379,10 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if isEnrollmentSheetFlowActive, captureCoordinator?.step == .capturing {
+            NSApp.activate(ignoringOtherApps: true)
+            return true
+        }
         if flag {
             setupWindow?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
@@ -652,6 +656,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
             } else {
                 target = .newPrimary
             }
+            self.isEnrollmentSheetFlowActive = false
             self.ensureCaptureCoordinator()?.prepareEnrollment(target: target)
             self.openSetupWindow(stage: self.nextIncompleteOnboardingStage(for: agent))
         }
@@ -670,6 +675,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
             } else {
                 target = .newAlternate
             }
+            self.isEnrollmentSheetFlowActive = false
             self.ensureCaptureCoordinator()?.prepareEnrollment(target: target)
             self.openSetupWindow(stage: self.nextIncompleteOnboardingStage(for: agent))
         }
@@ -704,6 +710,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
             } else {
                 resolvedTarget = .newPrimary
             }
+            self.isEnrollmentSheetFlowActive = false
             self.ensureCaptureCoordinator()?.prepareEnrollment(target: resolvedTarget)
             self.openSetupWindow(stage: self.nextIncompleteOnboardingStage(for: agent))
         }

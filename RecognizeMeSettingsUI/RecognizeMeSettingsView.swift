@@ -45,7 +45,9 @@ struct RecognizeMeSettingsView: View {
 
             if let activationNotice = model.activationNotice,
                let message = model.activationNoticeMessage,
-               activationNotice != .escrowReadFailed {
+               activationNotice != .escrowReadFailed,
+               activationNotice != .calibrationUnavailable,
+               (activationNotice != .agentStopped || model.enrolledCount > 0) {
                 ActivationNoticeSectionView(model: model, notice: activationNotice, message: message)
             }
 

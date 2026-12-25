@@ -145,9 +145,10 @@ nonisolated final class PianoIslandIPCClient: @unchecked Sendable {
         frameData.append(0x0A) // '\n' frame delimiter
         guard frameData.count <= Self.maxFrameBytes else { return }
 
+        let payload = frameData
         let targetPath = socketPath
         ipcQueue.async {
-            Self.writeFrameFailSilent(frameData, toSocketPath: targetPath)
+            Self.writeFrameFailSilent(payload, toSocketPath: targetPath)
         }
     }
 

@@ -10,11 +10,18 @@
 
 import SwiftUI
 
-nonisolated struct NotchPanelShape: Shape {
+nonisolated struct NotchPanelShape: InsettableShape {
     var bodyWidth: CGFloat
     var height: CGFloat
     var earRadius: CGFloat
     var bottomCornerRadius: CGFloat
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> some InsettableShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
 
     var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, AnimatablePair<CGFloat, CGFloat>> {
         get {
@@ -42,6 +49,16 @@ nonisolated struct NotchPanelShape: Shape {
             width: clampedW,
             height: clampedH
         )
-        return Path(roundedRect: cardRect, cornerRadius: cornerR, style: .continuous)
+        let rawInsetRect = cardRect.insetBy(dx: insetAmount, dy: insetAmount)
+        let insetW = max(1.0, rawInsetRect.width)
+        let insetH = max(1.0, rawInsetRect.height)
+        let insetRect = CGRect(
+            x: cardRect.midX - insetW * 0.5,
+            y: cardRect.midY - insetH * 0.5,
+            width: insetW,
+            height: insetH
+        )
+        let insetCornerR = max(0.0, min(cornerR - insetAmount, min(insetW, insetH) * 0.5))
+        return Path(roundedRect: insetRect, cornerRadius: insetCornerR, style: .continuous)
     }
 }

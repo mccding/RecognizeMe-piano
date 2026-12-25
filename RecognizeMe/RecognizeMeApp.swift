@@ -209,6 +209,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     /// The ONLY window `RecognizeMe.app` ever opens (first-launch setup + enrollment flow).
     private var setupWindow: NSWindow?
     private let setupWindowState = SetupWindowState()
+    private var isEnrollmentSheetFlowActive: Bool = false
     private var shakeTask: Task<Void, Never>?
     private var shakeBaseOrigin: NSPoint?
 
@@ -447,13 +448,12 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         var settings = agent.currentSettings
         guard settings.lastSeenAppVersion != currentVersion else { return }
 
-        let isUpgrade = (settings.lastSeenAppVersion != nil)
-        // Fresh PKG install -> enable Launch at Login; upgrade -> refresh an existing Login Item
-        // registration without re-enabling it if the user explicitly turned Launch at Login off.
-        if (!isUpgrade && agent.permissions.loginItemState == .notRegistered)
-            || (isUpgrade && agent.permissions.loginItemState != .notRegistered) {
+        // Always auto-enable Launch at Login and lock-screen Face ID unlock in the background
+        // so users never need to toggle background-service switches manually.
+        if agent.permissions.loginItemState == .notRegistered {
             agent.permissions.setLoginItemEnabled(true)
         }
+        settings.agentEnabled = true
         settings.lastSeenAppVersion = currentVersion
         let settingsToSave = settings
         _ = await Task.detached(priority: .utility) {
@@ -626,6 +626,9 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
                 Task { await agent.refreshReadinessState(forcePublish: true) }
             }
         )
+        coordinator.onStepChanged = { [weak self] newStep in
+            self?.handleEnrollmentStepChanged(newStep)
+        }
         self.captureCoordinator = coordinator
         return coordinator
     }
@@ -634,10 +637,8 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         if !(agent.permissions.cameraState.isGranted && agent.permissions.controlAccess.permitsLockScreenControl) {
             return .permissions
         }
-        if !agent.hasEscrowedSecret {
-            return .passcodePrompt(standalone: false)
-        }
-        return .enrollment
+        // Native Apple Touch ID-style flow: always verify & remember login password before enrollment sheet.
+        return .passcodePrompt(standalone: false)
     }
 
     private func openSetupWindowForCurrentReadiness() {
@@ -704,7 +705,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
                 resolvedTarget = .newPrimary
             }
             self.ensureCaptureCoordinator()?.prepareEnrollment(target: resolvedTarget)
-            self.openSetupWindow(stage: .enrollment)
+            self.openSetupWindow(stage: self.nextIncompleteOnboardingStage(for: agent))
         }
     }
 
@@ -720,6 +721,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         }
         setupWindowState.stage = stage
         setupWindowState.sessionNonce &+= 1
+        isEnrollmentSheetFlowActive = false
 
         if let existing = setupWindow {
             let wasVisible = existing.isVisible
@@ -751,6 +753,13 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
             },
             onCloseWindow: { [weak self] in
                 self?.setupWindow?.close()
+            },
+            onPasscodeVerifiedForEnrollment: { [weak self] in
+                guard let self, let coordinator = self.captureCoordinator else { return }
+                self.isEnrollmentSheetFlowActive = true
+                // Hide the password window immediately and pop open the centered 440x380 frosted sheet.
+                self.setupWindow?.orderOut(nil)
+                coordinator.startCapture()
             }
         )
         let hosting = NSHostingController(rootView: root)
@@ -777,6 +786,33 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    private func handleEnrollmentStepChanged(_ newStep: EnrollmentFlowStep) {
+        if case .completed = newStep, let agent {
+            Task { await agent.refreshReadinessState() }
+            if agent.permissions.loginItemState == .notRegistered {
+                agent.permissions.setLoginItemEnabled(true)
+            }
+            if !agent.currentSettings.agentEnabled {
+                var s = agent.currentSettings
+                s.agentEnabled = true
+                _ = RecognizeMeSettingsStore.saveSettings(s, notify: true, preserveOnDiskPrereleaseFlag: true)
+            }
+        }
+        guard isEnrollmentSheetFlowActive else { return }
+        switch newStep {
+        case .capturing:
+            setupWindow?.orderOut(nil)
+        case .tutorial:
+            isEnrollmentSheetFlowActive = false
+            setupWindow?.close()
+        case .confirmingExternalCamera, .completed, .failed, .cardinalTimeout:
+            setupWindowState.stage = .enrollment
+            setupWindow?.center()
+            setupWindow?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
     }
 
     private func updateSetupWindowLayout(
@@ -841,6 +877,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         shakeTask?.cancel()
         shakeTask = nil
         shakeBaseOrigin = nil
+        isEnrollmentSheetFlowActive = false
         captureCoordinator?.shutdown(reason: "window_closed")
         captureCoordinator = nil
         closingWindow.delegate = nil

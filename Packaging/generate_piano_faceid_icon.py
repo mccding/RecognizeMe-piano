@@ -114,71 +114,82 @@ def sd_faceid_glyph(x: float, y: float) -> float:
     return d - stroke
 
 
+def sample_icon_pixel(nx: float, ny: float, aa: float, with_shadow: bool, half: float, corner_r: float) -> tuple[float, float, float, float]:
+    gt = clamp((ny + half) / (2.0 * half))
+    base_r = TOP_RGB[0] + (BOTTOM_RGB[0] - TOP_RGB[0]) * gt
+    base_g = TOP_RGB[1] + (BOTTOM_RGB[1] - TOP_RGB[1]) * gt
+    base_b = TOP_RGB[2] + (BOTTOM_RGB[2] - TOP_RGB[2]) * gt
+    hl_base_y = (ny + 0.36) * 1.15
+
+    d_box = sd_superellipse_box(nx, ny, half, corner_r, power=4.0)
+    box_alpha = 1.0 - smoothstep(-aa, aa, d_box)
+
+    shadow_alpha = 0.0
+    if with_shadow and box_alpha < 1.0:
+        d_sh = sd_superellipse_box(nx, ny - 0.012, half, corner_r, power=4.0)
+        shadow_alpha = 0.16 * (1.0 - smoothstep(-0.008, 0.036, d_sh)) * (1.0 - box_alpha)
+
+    if box_alpha <= 0.001 and shadow_alpha <= 0.001:
+        return (0.0, 0.0, 0.0, 0.0)
+
+    hl = max(0.0, 1.0 - math.hypot(nx * 1.05, hl_base_y) / 0.56)
+    hl = hl * hl * 0.14
+    r = min(255.0, base_r + (255.0 - base_r) * hl)
+    g = min(255.0, base_g + (255.0 - base_g) * hl)
+    b = min(255.0, base_b + (255.0 - base_b) * hl)
+
+    if -0.014 < d_box < 0.0:
+        rim = smoothstep(-0.014, -0.002, d_box) * clamp(0.65 - ny * 1.6) * 0.22
+        r = r + (255.0 - r) * rim
+        g = g + (255.0 - g) * rim
+        b = b + (255.0 - b) * rim
+
+    d_glyph = sd_faceid_glyph(nx, ny)
+    glyph_alpha = 1.0 - smoothstep(-aa, aa, d_glyph)
+    if glyph_alpha > 0.0:
+        r = r + (255.0 - r) * glyph_alpha
+        g = g + (255.0 - g) * glyph_alpha
+        b = b + (255.0 - b) * glyph_alpha
+
+    total_a = box_alpha + shadow_alpha
+    if total_a <= 0.0:
+        return (0.0, 0.0, 0.0, 0.0)
+    w = box_alpha / total_a
+    return (r * w, g * w, b * w, total_a)
+
+
 def render_icon_rgba(size: int) -> bytes:
-    """Render an RGBA image of size x size with analytical SDF anti-aliasing."""
-    aa = max(1.0 / size, 0.0025)
+    """Render an RGBA image of size x size with native macOS 83% squircle margin & crisp edges."""
     out = bytearray(size * size * 4)
-    # macOS icon grid margin: squircle occupies ~82.4% of full canvas (like native System Settings icons)
-    half = 0.412
-    corner_r = 0.185
+    # Standard macOS System Settings sidebar & AppIcon grid ratio (~82.4%–83% squircle with clean margin).
+    half = 0.415
+    corner_r = 0.186
+    # Use crisp 2x2 supersampling for small sidebar sizes (16/32/64 px) so edges stay razor sharp.
+    ss = 2 if size <= 64 else 1
+    aa = (0.55 / (size * ss)) if size <= 64 else max(0.65 / size, 0.002)
+    with_shadow = size >= 32
+    inv_s = 1.0 / size
+    offsets = ((0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)) if ss == 2 else ((0.5, 0.5),)
+    inv_n = 1.0 / len(offsets)
 
     pos = 0
-    inv_s = 1.0 / size
     for iy in range(size):
-        ny = (iy + 0.5) * inv_s - 0.5
-        # Subtle top-to-bottom green gradient
-        gt = clamp((ny + half) / (2.0 * half))
-        base_r = TOP_RGB[0] + (BOTTOM_RGB[0] - TOP_RGB[0]) * gt
-        base_g = TOP_RGB[1] + (BOTTOM_RGB[1] - TOP_RGB[1]) * gt
-        base_b = TOP_RGB[2] + (BOTTOM_RGB[2] - TOP_RGB[2]) * gt
-        # Soft radial highlight near top-center for tactile depth
-        hl_base_y = (ny + 0.36) * 1.15
-
         for ix in range(size):
-            nx = (ix + 0.5) * inv_s - 0.5
-            d_box = sd_superellipse_box(nx, ny, half, corner_r, power=3.8)
-            box_alpha = 1.0 - smoothstep(-aa, aa, d_box)
-
-            # Soft drop shadow below icon inside transparent margin
-            shadow_alpha = 0.0
-            if box_alpha < 1.0 and size >= 32:
-                d_sh = sd_superellipse_box(nx, ny - 0.018, half, corner_r, power=3.8)
-                shadow_alpha = 0.24 * (1.0 - smoothstep(-0.01, 0.055, d_sh)) * (1.0 - box_alpha)
-
-            if box_alpha <= 0.001 and shadow_alpha <= 0.001:
-                pos += 4
-                continue
-
-            # Subtle specular highlight on top of squircle
-            hl = max(0.0, 1.0 - math.hypot(nx * 1.05, hl_base_y) / 0.58)
-            hl = hl * hl * 0.16
-            r = min(255.0, base_r + (255.0 - base_r) * hl)
-            g = min(255.0, base_g + (255.0 - base_g) * hl)
-            b = min(255.0, base_b + (255.0 - base_b) * hl)
-
-            # Subtle inner top-edge rim highlight for crisp macOS finish
-            if -0.016 < d_box < 0.0:
-                rim = smoothstep(-0.016, -0.002, d_box) * clamp(0.65 - ny * 1.6) * 0.24
-                r = r + (255.0 - r) * rim
-                g = g + (255.0 - g) * rim
-                b = b + (255.0 - b) * rim
-
-            # Crisp white Face ID wireframe centered inside the squircle
-            d_glyph = sd_faceid_glyph(nx, ny)
-            glyph_alpha = 1.0 - smoothstep(-aa * 1.1, aa * 1.1, d_glyph)
-            if glyph_alpha > 0.0:
-                r = r + (255.0 - r) * glyph_alpha
-                g = g + (255.0 - g) * glyph_alpha
-                b = b + (255.0 - b) * glyph_alpha
-
-            total_a = box_alpha + shadow_alpha
-            if total_a > 0.0:
-                # Shadow is pure black (0, 0, 0)
-                w = box_alpha / total_a
-                out[pos] = int(clamp(r * w, 0.0, 255.0) + 0.5)
-                out[pos + 1] = int(clamp(g * w, 0.0, 255.0) + 0.5)
-                out[pos + 2] = int(clamp(b * w, 0.0, 255.0) + 0.5)
-                out[pos + 3] = int(clamp(total_a * 255.0, 0.0, 255.0) + 0.5)
+            sr = sg = sb = sa = 0.0
+            for ox, oy in offsets:
+                nx = (ix + ox) * inv_s - 0.5
+                ny = (iy + oy) * inv_s - 0.5
+                pr, pg, pb, pa = sample_icon_pixel(nx, ny, aa, with_shadow, half, corner_r)
+                sr += pr * pa
+                sg += pg * pa
+                sb += pb * pa
+                sa += pa
+            avg_a = sa * inv_n
+            if avg_a > 0.001:
+                out[pos] = int(clamp(sr / sa, 0.0, 255.0) + 0.5)
+                out[pos + 1] = int(clamp(sg / sa, 0.0, 255.0) + 0.5)
+                out[pos + 2] = int(clamp(sb / sa, 0.0, 255.0) + 0.5)
+                out[pos + 3] = int(clamp(avg_a * 255.0, 0.0, 255.0) + 0.5)
             pos += 4
 
     return bytes(out)

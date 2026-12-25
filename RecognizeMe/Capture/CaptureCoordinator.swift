@@ -28,7 +28,13 @@ final class CaptureCoordinator {
 
     // MARK: - Observable UI State
 
-    var step: EnrollmentFlowStep
+    var step: EnrollmentFlowStep {
+        didSet {
+            if step != oldValue {
+                onStepChanged?(step)
+            }
+        }
+    }
     var phase: CapturePhase = .initializing
     var ringStage: RingStage = .initial
     var fillState: RingFillState = .empty
@@ -64,6 +70,8 @@ final class CaptureCoordinator {
     @ObservationIgnored private(set) weak var hostAppWindow: NSWindow?
     /// Direct in-process status refresh callback wired by `RecognizeMeAppDelegate` (avoids self-IPC round-trips).
     @ObservationIgnored var onStatusRefreshNeeded: (@MainActor () -> Void)?
+    /// Fired synchronously whenever `step` changes (independent of window visibility).
+    @ObservationIgnored var onStepChanged: (@MainActor (EnrollmentFlowStep) -> Void)?
 
     @ObservationIgnored var activeRunID = UUID()
     @ObservationIgnored var lifecycleTask: Task<Void, Never>?

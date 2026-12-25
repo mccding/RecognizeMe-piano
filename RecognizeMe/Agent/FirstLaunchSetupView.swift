@@ -114,6 +114,7 @@ struct FirstLaunchSetupWindowView: View {
     let onPreferredWindowSizeChange: (NSSize, Bool) -> Void
     let onShakeWindow: () -> Void
     let onCloseWindow: () -> Void
+    var onPasscodeVerifiedForEnrollment: () -> Void = {}
 
     private var stageBackgroundColor: Color {
         switch setupState.stage {
@@ -193,28 +194,17 @@ struct FirstLaunchSetupWindowView: View {
         .onChange(of: setupState.stage) { _, newStage in
             onPreferredWindowSizeChange(newStage.defaultContentSize, true)
         }
-        .onChange(of: coordinator.step) { _, newStep in
-            if case .completed = newStep {
-                Task { await agent.refreshReadinessState() }
-            }
-        }
     }
 
     private func proceedFromPermissions() {
-        if agent.hasEscrowedSecret {
-            transitionToEnrollment()
-        } else {
-            withAnimation(.easeInOut(duration: 0.22)) {
-                setupState.stage = .passcodePrompt(standalone: false)
-            }
+        // Always prompt login password verification before opening the Face ID setup sheet.
+        withAnimation(.easeInOut(duration: 0.22)) {
+            setupState.stage = .passcodePrompt(standalone: false)
         }
     }
 
     private func transitionToEnrollment() {
-        coordinator.returnToTutorial(.welcome)
-        withAnimation(.easeInOut(duration: 0.25)) {
-            setupState.stage = .enrollment
-        }
+        onPasscodeVerifiedForEnrollment()
     }
 }
 
@@ -630,7 +620,7 @@ private struct NativePasscodePromptView: View {
             VStack(spacing: 10) {
                 NativeAppIconView(size: 60)
 
-                Text(L10n.string("setup.password.title"))
+                Text(standalone ? L10n.string("setup.password.title") : L10n.string("setup.password.enrollTitle"))
                     .font(.system(size: 19, weight: .bold))
                     .multilineTextAlignment(.center)
 
@@ -732,6 +722,7 @@ private struct NativePasscodePromptView: View {
                     onCancel()
                 }
                 .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
                 .keyboardShortcut(.cancelAction)
                 .disabled(isVerifying)
 
@@ -739,6 +730,7 @@ private struct NativePasscodePromptView: View {
                     submitPassword()
                 }
                 .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
                 .keyboardShortcut(.defaultAction)
                 .disabled(passcodeDraft.isEmpty || (requiresUnverifiedConfirmation && passcodeConfirmDraft.isEmpty) || isVerifying)
             }

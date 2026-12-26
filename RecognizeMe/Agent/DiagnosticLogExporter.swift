@@ -214,7 +214,7 @@ nonisolated enum RecognizeMeDiagnosticExporter {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone.current
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        return "RecognizeMe-Diagnostics-\(formatter.string(from: now)).zip"
+        return "FaceID-Diagnostics-\(formatter.string(from: now)).zip"
     }
 
     static func defaultDesktopArchiveURL(now: Date = Date()) -> URL {
@@ -272,7 +272,7 @@ nonisolated enum RecognizeMeDiagnosticExporter {
             && !destStem.contains("\0") {
             archiveStem = destStem
         } else {
-            archiveStem = "RecognizeMe-Diagnostics"
+            archiveStem = "FaceID-Diagnostics"
         }
 
         let bundleRoot = stagingParent.appendingPathComponent(archiveStem, isDirectory: true)

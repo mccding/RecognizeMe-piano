@@ -129,21 +129,45 @@ struct FirstLaunchSetupWindowView: View {
         ZStack {
             switch setupState.stage {
             case .permissions:
-                FirstLaunchPermissionsView(
-                    agent: agent,
-                    windowWidth: SetupWindowStage.permissions.contentWidth,
-                    onMeasuredContentSize: { targetSize in
-                        onPreferredWindowSizeChange(targetSize, true)
-                    },
-                    onContinue: {
-                        proceedFromPermissions()
-                    },
-                    onCancel: {
-                        onCloseWindow()
+                // Zero-frame skip when TCC permissions are already pre-granted (e.g. baked into image).
+                if agent.permissions.cameraState.isGranted && agent.permissions.controlAccess.permitsLockScreenControl {
+                    NativePasscodePromptView(
+                        agent: agent,
+                        standalone: false,
+                        windowWidth: SetupWindowStage.passcodePrompt(standalone: false).contentWidth,
+                        onMeasuredContentSize: { targetSize in
+                            onPreferredWindowSizeChange(targetSize, true)
+                        },
+                        onShakeWindow: onShakeWindow,
+                        onCancel: {
+                            onCloseWindow()
+                        },
+                        onSuccess: {
+                            transitionToEnrollment()
+                        }
+                    )
+                    .id(setupState.sessionNonce)
+                    .transition(.opacity)
+                    .task {
+                        setupState.stage = .passcodePrompt(standalone: false)
                     }
-                )
-                .id(setupState.sessionNonce)
-                .transition(.opacity)
+                } else {
+                    FirstLaunchPermissionsView(
+                        agent: agent,
+                        windowWidth: SetupWindowStage.permissions.contentWidth,
+                        onMeasuredContentSize: { targetSize in
+                            onPreferredWindowSizeChange(targetSize, true)
+                        },
+                        onContinue: {
+                            proceedFromPermissions()
+                        },
+                        onCancel: {
+                            onCloseWindow()
+                        }
+                    )
+                    .id(setupState.sessionNonce)
+                    .transition(.opacity)
+                }
 
             case .passcodePrompt(let standalone):
                 NativePasscodePromptView(

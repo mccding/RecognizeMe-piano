@@ -1206,7 +1206,7 @@ final class SettingsViewModel {
     // MARK: - Project & Author Links
 
     static let projectRepositoryURL = "https://github.com/RyoShiori/RecognizeMe"
-    static let projectRepositoryDisplayLabel = "RecognizeMe"
+    static let projectRepositoryDisplayLabel = "Face ID"
     static let defaultAntiSpoofModelRepositoryURL = "https://huggingface.co/RyoShiori/RecognizeMe-AntiSpoofLiveness"
     static let defaultAntiSpoofModelRepositoryDisplayLabel = "RecognizeMe-AntiSpoofLiveness"
     static let authorProfileURL = "https://github.com/RyoShiori"

@@ -974,12 +974,14 @@ final class LockScreenUnlockAgent {
         }
         try await pipelineRuntime.adjudicator.storeEscrowedSecret(bytes)
         escrowReadError = nil
-        guard await pipelineRuntime.adjudicator.recordManualAuthWatermark() else {
-            await refreshReadinessState(forcePublish: true)
+        // User just authenticated with their macOS login password via OpenDirectory, so reset any
+        // prior failure/reauth lockout and stamp a fresh manual-auth watermark for immediate first unlock.
+        guard await pipelineRuntime.adjudicator.resetLockoutAfterPasscodeAuth() else {
+            await refreshReadinessState(forcePublish: true, retryUnavailable: true)
             throw AdjudicatorError.lockoutStateUnavailable
         }
-        recordEvent(event: "escrow_secret_updated", detail: "keychain_stored")
-        await refreshReadinessState()
+        recordEvent(event: "escrow_secret_updated", detail: "keychain_stored_activated")
+        await refreshReadinessState(forcePublish: true, retryUnavailable: true)
     }
 
     @discardableResult

@@ -421,7 +421,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         let mainMenu = NSMenu()
 
         let appMenuItem = NSMenuItem()
-        appMenuItem.submenu = NSMenu(title: "RecognizeMe")
+        appMenuItem.submenu = NSMenu(title: "Face ID")
         mainMenu.addItem(appMenuItem)
 
         let fileMenuItem = NSMenuItem()
@@ -638,6 +638,8 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
     }
 
     private func nextIncompleteOnboardingStage(for agent: LockScreenUnlockAgent) -> SetupWindowStage {
+        agent.permissions.refreshCameraAuthorization()
+        agent.permissions.refreshControlAccess()
         if !(agent.permissions.cameraState.isGranted && agent.permissions.controlAccess.permitsLockScreenControl) {
             return .permissions
         }
@@ -718,7 +720,12 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
 
     private func openSetupWindow(stage: SetupWindowStage) {
         guard let agent else { return }
-        if agent.readinessState == .lockedOut(reason: .system) || agent.vaultLoadFailure != nil,
+        if agent.vaultLoadFailure != nil,
+           RecognizeMeSettingsStore.openPreferredSettingsHost() {
+            return
+        }
+        if agent.readinessState == .lockedOut(reason: .system),
+           agent.enrolledUserCount > 0,
            RecognizeMeSettingsStore.openPreferredSettingsHost() {
             return
         }
@@ -797,7 +804,7 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
 
     private func handleEnrollmentStepChanged(_ newStep: EnrollmentFlowStep) {
         if case .completed = newStep, let agent {
-            Task { await agent.refreshReadinessState() }
+            Task { await agent.refreshReadinessState(forcePublish: true, retryUnavailable: true) }
             if agent.permissions.loginItemState == .notRegistered {
                 agent.permissions.setLoginItemEnabled(true)
             }

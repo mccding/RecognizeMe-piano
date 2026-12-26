@@ -344,7 +344,7 @@ final class LockScreenUnlockAgent {
         pipelineRuntime: RecognitionPipelineRuntime = RecognitionPipelineRuntime(),
         externalCameraApprovalStore: ExternalCameraApprovalStore = ExternalCameraApprovalStore(),
         permissions: AgentSystemPermissions? = nil,
-        passwordInjector: LockScreenPasswordInjector = LockScreenPasswordInjector(),
+        passwordInjector: LockScreenPasswordInjector = LockScreenPasswordInjector.makeDefault(),
         cameraFeed: any LockScreenCameraFeeding = LockScreenCameraFeed(),
         hidInputReader: any LockScreenHIDInputReading = SystemLockScreenHIDInputReader(),
         ambientLightSensor: (any AmbientLightSensorProviding)? = nil,

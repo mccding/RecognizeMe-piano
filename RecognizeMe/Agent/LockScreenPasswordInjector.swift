@@ -126,6 +126,8 @@ nonisolated protocol PasswordFocusChecking: Sendable {
     func verifyPasswordFieldFocus(requireEmptyField: Bool, maxAllowedExistingCharacters: Int) -> PasswordFocusCheckResult
     /// Fast focus-continuity check during character-by-character typing (defaults to full check).
     func verifyFocusContinuity() -> PasswordFocusCheckResult
+    /// Mandatory live focus verification executed immediately before posting Return.
+    func verifyFinalFocusBeforeReturn() -> PasswordFocusCheckResult
     /// Reads ONLY the integer character count (`kAXNumberOfCharactersAttribute`) to verify delivery (NEVER value!).
     func focusedFieldCharacterCount() -> Int?
     /// Releases any cached Accessibility element reference after an injection attempt completes or aborts.
@@ -159,6 +161,10 @@ nonisolated extension PasswordFocusChecking {
 
     func verifyFocusContinuity() -> PasswordFocusCheckResult {
         verifyPasswordFieldFocus(requireEmptyField: false)
+    }
+
+    func verifyFinalFocusBeforeReturn() -> PasswordFocusCheckResult {
+        verifyFocusContinuity()
     }
 
     func focusedFieldCharacterCount() -> Int? {
@@ -197,7 +203,13 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
     private struct FocusCache: @unchecked Sendable {
         var element: AXUIElement?
         var ownerPID: pid_t = 0
+        var verifiedMediaTime: CFTimeInterval = -.infinity
     }
+
+    /// Short continuity cache window avoiding redundant cross-process AX IPC during fast
+    /// per-character password bursts while keeping live `permitsLockScreenControl` / `isSessionLocked`
+    /// checks on every character and a mandatory live AX check before pressing Return.
+    static let focusContinuityCacheTTLSeconds: CFTimeInterval = 0.05
 
     static let interactiveModifierMask: CGEventFlags = [
         .maskCommand,
@@ -359,13 +371,24 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
         focusCache.withLock { cache in
             cache.element = focusedElement
             cache.ownerPID = ownerPID
+            cache.verifiedMediaTime = CACurrentMediaTime()
         }
         return .focusedSecureField(ownerPID: ownerPID)
     }
 
-    /// Fast 1-IPC continuity check between consecutive characters: confirms session is still locked
-    /// and the currently focused AX element equals the previously verified `AXSecureTextField`.
+    /// Fast continuity check between consecutive characters: always verifies lock-screen control
+    /// and locked session immediately, and reuses the cached verified `AXSecureTextField` within
+    /// `focusContinuityCacheTTLSeconds` (50 ms) to avoid blocking cross-process AX IPC per character.
     func verifyFocusContinuity() -> PasswordFocusCheckResult {
+        verifyFocusContinuityInternal(allowFreshCache: true)
+    }
+
+    /// Mandatory live AX focus check executed right before posting `kVK_Return` (never uses cache).
+    func verifyFinalFocusBeforeReturn() -> PasswordFocusCheckResult {
+        verifyFocusContinuityInternal(allowFreshCache: false)
+    }
+
+    private func verifyFocusContinuityInternal(allowFreshCache: Bool) -> PasswordFocusCheckResult {
         guard permitsLockScreenControl() else {
             return .notFocused(.accessibilityNotTrusted, detail: "lock_screen_control_not_authorized")
         }
@@ -378,12 +401,24 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
             return verifyPasswordFieldFocus(requireEmptyField: false)
         }
 
+        if allowFreshCache,
+           cached.verifiedMediaTime.isFinite,
+           (CACurrentMediaTime() - cached.verifiedMediaTime) <= Self.focusContinuityCacheTTLSeconds {
+            return .focusedSecureField(ownerPID: cached.ownerPID)
+        }
+
         let (currentFocused, status) = Self.copyCurrentFocusedElement()
         guard let currentFocused else {
             return .notFocused(status == .apiDisabled ? .accessibilityNotTrusted : .noFocusedElement,
                                detail: "axErr=\(status.rawValue)")
         }
         if CFEqual(currentFocused, cachedElement) {
+            let verifiedAt = CACurrentMediaTime()
+            focusCache.withLock { cache in
+                if let existing = cache.element, CFEqual(existing, cachedElement) {
+                    cache.verifiedMediaTime = verifiedAt
+                }
+            }
             return .focusedSecureField(ownerPID: cached.ownerPID)
         }
         // Focused element reference changed -> run full role/subrole verification before deciding.
@@ -400,6 +435,7 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
         focusCache.withLock { cache in
             cache.element = nil
             cache.ownerPID = 0
+            cache.verifiedMediaTime = -.infinity
         }
     }
 
@@ -522,13 +558,19 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
 nonisolated struct SystemCGEventKeystrokePoster: KeystrokeEventPosting {
     let eventTapLocation: CGEventTapLocation
     let keyDownToUpMicros: useconds_t
+    let returnKeyDownToUpMicros: useconds_t
+    let deleteKeyDownToUpMicros: useconds_t
 
     init(
         eventTapLocation: CGEventTapLocation = .cghidEventTap,
-        keyDownToUpMicros: useconds_t = 3_000
+        keyDownToUpMicros: useconds_t = 3_000,
+        returnKeyDownToUpMicros: useconds_t = 10_000,
+        deleteKeyDownToUpMicros: useconds_t = 5_000
     ) {
         self.eventTapLocation = eventTapLocation
         self.keyDownToUpMicros = keyDownToUpMicros
+        self.returnKeyDownToUpMicros = returnKeyDownToUpMicros
+        self.deleteKeyDownToUpMicros = deleteKeyDownToUpMicros
     }
 
     /// Creates an isolated `.privateState` event source (immune to live hardware modifier state)
@@ -620,7 +662,7 @@ nonisolated struct SystemCGEventKeystrokePoster: KeystrokeEventPosting {
         keyDown.post(tap: eventTapLocation)
 
         if keyDownToUpMicros > 0 {
-            usleep(max(keyDownToUpMicros, 5_000))
+            usleep(max(keyDownToUpMicros, deleteKeyDownToUpMicros))
         }
 
         keyUp.flags = []
@@ -670,7 +712,7 @@ nonisolated struct SystemCGEventKeystrokePoster: KeystrokeEventPosting {
         keyDown.post(tap: eventTapLocation)
 
         if keyDownToUpMicros > 0 {
-            usleep(max(keyDownToUpMicros, 10_000))
+            usleep(max(keyDownToUpMicros, returnKeyDownToUpMicros))
         }
 
         keyUp.flags = []
@@ -696,6 +738,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
     private let modifierReleaseTimeoutMilliseconds: Double
     private let focusSettleTimeoutMilliseconds: Double
     private let maxReceiptAgeSeconds: TimeInterval
+    private let skipPostTypingTelemetryAX: Bool
     private let monotonicNowProvider: @Sendable () -> TimeInterval?
 
     private let consumedReceiptTimestamps = Mutex<[UUID: TimeInterval]>([:])
@@ -706,6 +749,39 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
     private static let maxConsumedReceiptRetentionCount = 64
     private static let pollIntervalNanoseconds: UInt64 = 15_000_000 // 15 ms
     private static let wakeCursorFallbackMilliseconds: Double = 150.0
+
+    /// Returns the production injector configured with fast low-latency timing on Xiaomi Pad 8 Pro
+    /// (`PianoCamera` hardware present, no Touch ID / Apple Watch hidden password field), while
+    /// preserving original MacBook defaults elsewhere and in unit tests calling `LockScreenPasswordInjector()`.
+    static func makeDefault(
+        escrowVault: EscrowSecretVault = EscrowSecretVault(),
+        focusChecker: any PasswordFocusChecking = SystemPasswordFocusChecker(),
+        eventPoster: (any KeystrokeEventPosting)? = nil
+    ) -> LockScreenPasswordInjector {
+        if PianoCameraTrust.isPianoHardwarePresent() {
+            return LockScreenPasswordInjector(
+                escrowVault: escrowVault,
+                focusChecker: focusChecker,
+                eventPoster: eventPoster ?? SystemCGEventKeystrokePoster(
+                    keyDownToUpMicros: 500,
+                    returnKeyDownToUpMicros: 2_000,
+                    deleteKeyDownToUpMicros: 2_000
+                ),
+                interCharacterDelayMilliseconds: 1.5,
+                preReturnDelayMilliseconds: 15.0,
+                postWakeSettleMilliseconds: 80.0,
+                initialLockUISettleMilliseconds: 180.0,
+                revealPasswordFieldBeforeTyping: false,
+                postDeleteSettleMilliseconds: 12.0,
+                skipPostTypingTelemetryAX: true
+            )
+        }
+        return LockScreenPasswordInjector(
+            escrowVault: escrowVault,
+            focusChecker: focusChecker,
+            eventPoster: eventPoster ?? SystemCGEventKeystrokePoster()
+        )
+    }
 
     init(
         escrowVault: EscrowSecretVault = EscrowSecretVault(),
@@ -722,6 +798,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
         modifierReleaseTimeoutMilliseconds: Double = 600.0,
         focusSettleTimeoutMilliseconds: Double = 360.0,
         maxReceiptAgeSeconds: TimeInterval = 5.0,
+        skipPostTypingTelemetryAX: Bool = false,
         monotonicNowProvider: @escaping @Sendable () -> TimeInterval? = { RecognizeMeMonotonicClock.continuousSeconds() }
     ) {
         self.escrowVault = escrowVault
@@ -738,6 +815,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
         self.modifierReleaseTimeoutMilliseconds = max(50.0, modifierReleaseTimeoutMilliseconds)
         self.focusSettleTimeoutMilliseconds = max(0.0, focusSettleTimeoutMilliseconds)
         self.maxReceiptAgeSeconds = max(0.5, maxReceiptAgeSeconds)
+        self.skipPostTypingTelemetryAX = skipPostTypingTelemetryAX
         self.monotonicNowProvider = monotonicNowProvider
     }
 
@@ -1029,7 +1107,10 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
             return .aborted(.receiptAlreadyConsumed)
         }
 
-        let charCountBefore = focusChecker.focusedFieldCharacterCount()
+        let needsCharCountBefore = !skipPostTypingTelemetryAX
+            || intentTriggerKeyDownAt != nil
+            || hadIsolatedWakeKeyTap
+        let charCountBefore: Int? = needsCharCountBefore ? focusChecker.focusedFieldCharacterCount() : nil
 
         // 5. Retrieve secret exclusively from Keychain EscrowSecretVault and scrub on every exit path.
         let kcStart = CACurrentMediaTime()
@@ -1128,25 +1209,31 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
         }
 
         // Secret-free delivery telemetry: ONLY booleans (`charsIncreased`, `exactDelta`), NEVER values or counts.
-        let charCountAfter = focusChecker.focusedFieldCharacterCount()
+        // Skipped on Piano fast profile to avoid an extra cross-process `loginwindow` AX IPC round-trip.
         let acceptedAny: Bool?
         let matchedDelta: Bool?
-        let effectiveCharCountBefore: Int?
-        if let before = charCountBefore {
-            effectiveCharCountBefore = (clearedIntentCharacter && before > 0) ? (before - 1) : before
-        } else {
-            effectiveCharCountBefore = nil
-        }
-        if let before = effectiveCharCountBefore, let after = charCountAfter {
-            acceptedAny = (after > before)
-            matchedDelta = (after - before) == expectedSliceCount
-        } else {
+        if skipPostTypingTelemetryAX {
             acceptedAny = nil
             matchedDelta = nil
+        } else {
+            let charCountAfter = focusChecker.focusedFieldCharacterCount()
+            let effectiveCharCountBefore: Int?
+            if let before = charCountBefore {
+                effectiveCharCountBefore = (clearedIntentCharacter && before > 0) ? (before - 1) : before
+            } else {
+                effectiveCharCountBefore = nil
+            }
+            if let before = effectiveCharCountBefore, let after = charCountAfter {
+                acceptedAny = (after > before)
+                matchedDelta = (after - before) == expectedSliceCount
+            } else {
+                acceptedAny = nil
+                matchedDelta = nil
+            }
         }
 
-        // 7. Final focus & modifier verification before pressing Return.
-        if let abortReason = checkLiveInjectionSafety() {
+        // 7. Mandatory live focus & modifier verification immediately before pressing Return.
+        if let abortReason = checkFinalSafetyBeforeReturn() {
             return .aborted(abortReason)
         }
 
@@ -1182,7 +1269,15 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
     }
 
     private func checkLiveInjectionSafety() -> PasswordInjectionAbortReason? {
-        switch focusChecker.verifyFocusContinuity() {
+        evaluateFocusAndModifierSafety(focusChecker.verifyFocusContinuity())
+    }
+
+    private func checkFinalSafetyBeforeReturn() -> PasswordInjectionAbortReason? {
+        evaluateFocusAndModifierSafety(focusChecker.verifyFinalFocusBeforeReturn())
+    }
+
+    private func evaluateFocusAndModifierSafety(_ focusResult: PasswordFocusCheckResult) -> PasswordInjectionAbortReason? {
+        switch focusResult {
         case .focusedSecureField:
             break
         case .notFocused(.accessibilityNotTrusted, _):

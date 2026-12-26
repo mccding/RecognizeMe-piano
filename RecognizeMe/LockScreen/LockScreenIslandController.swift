@@ -89,6 +89,7 @@ final class LockScreenIslandController {
     private(set) var hasPendingSpinnerSchedule: Bool = false
     private var stateEnteredMediaTime: CFTimeInterval = CACurrentMediaTime()
     private var isStarted = false
+    private var hasEmittedActiveIPCSession: Bool = false
     private var pendingHideTargetState: LockScreenIslandState = .hidden
     private var isUnlockChoreographyActive: Bool = false
     private var allowUnlockSoundOnCurrentDismiss: Bool = true
@@ -204,7 +205,10 @@ final class LockScreenIslandController {
 
     func stop() {
         if configuration.useExternalPianoIslandIPC {
-            pianoIslandIPC.send(state: .dismiss)
+            if hasEmittedActiveIPCSession {
+                pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
+            }
         }
         cancelLifecycleOnly()
         geometryWaitTask?.cancel()
@@ -241,6 +245,7 @@ final class LockScreenIslandController {
     /// Eagerly builds panels, warms SwiftUI + SF Symbol lock glyphs + `touch_ID_animation.ca`, and preloads audio
     /// while strictly invisible (`alphaValue = 0`, ordered out). Guarantees cold and warm lock timings match within ±20 ms.
     func prewarmSubsystems() {
+        guard !configuration.useExternalPianoIslandIPC else { return }
         soundFeedback.preloadIfNeeded()
         BiometricGlyphStageNSView.prewarmAssets(
             glyphDiameter: viewModel.metrics.biometricGlyphSize,
@@ -298,11 +303,13 @@ final class LockScreenIslandController {
         strength: Double,
         tint: Double = LockScreenEdgeLightSpec.defaultNormalizedTint
     ) {
+        guard !configuration.useExternalPianoIslandIPC else { return }
         edgeLightController.updateIntensity(strength: strength, tint: tint)
     }
 
     /// Extinguishes Edge Light and detaches/orders out its panel cleanly without affecting the Island or space.
     func dismissEdgeLight(animated: Bool) {
+        guard !configuration.useExternalPianoIslandIPC else { return }
         edgeLightController.hide(animated: animated)
     }
 
@@ -330,9 +337,8 @@ final class LockScreenIslandController {
             return false
         }
         if configuration.useExternalPianoIslandIPC {
-            pianoIslandIPC.beginSession()
             viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
-            setViewModelState(targetState)
+            applyExternalIPCStateTarget(targetState)
             return true
         }
         let lockEventTime = eventMediaTime ?? CACurrentMediaTime()
@@ -410,9 +416,8 @@ final class LockScreenIslandController {
             return false
         }
         if configuration.useExternalPianoIslandIPC {
-            pianoIslandIPC.beginSession()
             viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
-            setViewModelState(targetState)
+            applyExternalIPCStateTarget(targetState)
             return true
         }
         geometryWaitTask?.cancel()
@@ -486,9 +491,8 @@ final class LockScreenIslandController {
         targetState: LockScreenIslandState = .idle
     ) {
         if configuration.useExternalPianoIslandIPC {
-            pianoIslandIPC.beginSession()
             viewModel.metrics = resolved
-            setViewModelState(targetState)
+            applyExternalIPCStateTarget(targetState)
             return
         }
         isUnlockChoreographyActive = false
@@ -561,8 +565,9 @@ final class LockScreenIslandController {
         if configuration.useExternalPianoIslandIPC {
             viewModel.isUnlocking = false
             isUnlockChoreographyActive = false
-            if terminalState == .hidden {
+            if terminalState == .hidden, hasEmittedActiveIPCSession {
                 pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
             }
             viewModel.state = terminalState
             return
@@ -589,8 +594,9 @@ final class LockScreenIslandController {
             cancelLifecycleOnly()
             if showFaceSuccess {
                 setViewModelState(.success)
-            } else {
+            } else if hasEmittedActiveIPCSession {
                 pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
             }
             viewModel.state = .hidden
             return
@@ -634,7 +640,10 @@ final class LockScreenIslandController {
     /// Immediately hides the island with zero unlock sound (used when disabling RecognizeMe in settings or uninstalling).
     func hideSilently() {
         if configuration.useExternalPianoIslandIPC {
-            pianoIslandIPC.send(state: .dismiss)
+            if hasEmittedActiveIPCSession {
+                pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
+            }
         }
         cancelLifecycleOnly()
         geometryWaitTask?.cancel()
@@ -661,26 +670,62 @@ final class LockScreenIslandController {
         }
     }
 
+    /// Applies a lock/wake target state under external IPC mode without emitting any frame
+    /// for passive standby (`.idle`) or preflight (`.yielded`) states.
+    private func applyExternalIPCStateTarget(_ targetState: LockScreenIslandState) {
+        if targetState == .idle || targetState == .yielded {
+            if viewModel.state != targetState {
+                viewModel.state = targetState
+                stateEnteredMediaTime = CACurrentMediaTime()
+            }
+            return
+        }
+        setViewModelState(targetState)
+    }
+
     private func emitIPCState(for islandState: LockScreenIslandState) {
         switch islandState {
         case .hidden:
-            pianoIslandIPC.send(state: .dismiss)
-        case .idle, .authenticating:
+            if hasEmittedActiveIPCSession {
+                pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
+            }
+        case .idle:
+            // Never emit `.scanning` on passive lock standby; only dismiss if returning from an active scan.
+            if hasEmittedActiveIPCSession {
+                pianoIslandIPC.send(state: .dismiss)
+                hasEmittedActiveIPCSession = false
+            }
+        case .authenticating:
+            if !hasEmittedActiveIPCSession {
+                pianoIslandIPC.beginSession()
+                hasEmittedActiveIPCSession = true
+            }
             pianoIslandIPC.send(state: .scanning, hint: .look)
         case .carousel:
             // Preserve Track 1's 0.77 s failure shake/retract animation without cutting it off at +0.50 s.
             break
         case .spinner, .converging:
+            if !hasEmittedActiveIPCSession {
+                pianoIslandIPC.beginSession()
+                hasEmittedActiveIPCSession = true
+            }
             pianoIslandIPC.send(state: .verifying, hint: .look)
         case .success:
             pianoIslandIPC.send(state: .succeeded)
+            hasEmittedActiveIPCSession = false
         case .finishing:
             // Terminal success already delivered in `.success`; let server dwell & retract smoothly.
             break
         case .failure:
             pianoIslandIPC.send(state: .failed, hint: .retry)
+            hasEmittedActiveIPCSession = false
         case .yielded:
-            pianoIslandIPC.send(state: .lockout, hint: .passcode)
+            // Emit `.lockout` only when leaving an active auth session; passive lock preflight stays silent.
+            if hasEmittedActiveIPCSession {
+                pianoIslandIPC.send(state: .lockout, hint: .passcode)
+                hasEmittedActiveIPCSession = false
+            }
         }
     }
 
@@ -749,6 +794,9 @@ final class LockScreenIslandController {
     }
 
     private var isActiveLockPresentedOrScheduled: Bool {
+        if configuration.useExternalPianoIslandIPC {
+            return isStarted && viewModel.state != .hidden
+        }
         if isUnlockChoreographyActive { return false }
         if panelController.isVisible && viewModel.state != .hidden {
             return true
@@ -770,6 +818,31 @@ final class LockScreenIslandController {
     }
 
     func triggerFailure(autoEnterCarousel: Bool = true, terminalFingerprintOnly: Bool) {
+        if configuration.useExternalPianoIslandIPC {
+            cancelLifecycleOnly()
+            let gen = lifecycleGeneration
+            setViewModelState(.failure)
+            viewModel.shakeNonce &+= 1
+            soundFeedback.playFailureSound()
+            if terminalFingerprintOnly {
+                let shakeDuration = max(
+                    LAUIGlyphStateMinimumDuration.state5Seconds,
+                    LAUIShakeParameters.springBeginTime + LAUIShakeAnimationBuilder.analyticalSettlingDuration()
+                )
+                let shakeWaitMs = Int((shakeDuration * 1000.0).rounded())
+                lifecycleTransitionTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(shakeWaitMs))
+                    guard !Task.isCancelled,
+                          let self,
+                          self.lifecycleGeneration == gen,
+                          self.viewModel.state == .failure else { return }
+                    // Silently transition to `.yielded` without emitting a duplicate `.lockout` after `.failed`.
+                    self.viewModel.state = .yielded
+                    self.stateEnteredMediaTime = CACurrentMediaTime()
+                }
+            }
+            return
+        }
         cancelLifecycleOnly()
         ensureMountedAtLockPillIfNeeded(.failure)
         let gen = lifecycleGeneration
@@ -840,6 +913,11 @@ final class LockScreenIslandController {
     /// Triggers single-transition biometric success (green checkmark + `lock.open.fill`), then enters
     /// the 3-stage unlock choreography cleanly (`unlock.caf` fires once on unlock geometry start frame).
     func triggerSuccess(autoRetractAfter delay: TimeInterval = LAUIGlyphStateMinimumDuration.defaultStateSeconds) {
+        if configuration.useExternalPianoIslandIPC {
+            cancelLifecycleOnly()
+            setViewModelState(.success)
+            return
+        }
         cancelLifecycleOnly()
         ensureMountedAtLockPillIfNeeded(.success)
         let gen = lifecycleGeneration
@@ -890,7 +968,7 @@ final class LockScreenIslandController {
     ) {
         if configuration.useExternalPianoIslandIPC {
             viewModel.metrics = LockScreenIslandMetrics.resolve(for: nil)
-            setViewModelState(targetState)
+            applyExternalIPCStateTarget(targetState)
             return
         }
         isUnlockChoreographyActive = false
@@ -942,6 +1020,7 @@ final class LockScreenIslandController {
     private func ensurePanelsMounted(
         validatedMetrics: LockScreenIslandMetrics? = nil
     ) -> Bool {
+        guard !configuration.useExternalPianoIslandIPC else { return false }
         let resolved: LockScreenIslandMetrics
         if let validatedMetrics {
             resolved = validatedMetrics
@@ -1027,6 +1106,7 @@ final class LockScreenIslandController {
     /// Evaluates one frame of `animationEngine` and commits panel visibility, geometry, WindowServer shadow
     /// invalidation, glyph ancestor opacities, provisional `unlock.caf`, and post-unlock teardown cleanly.
     func stepAnimationClock(atMs nowMs: Double) {
+        guard !configuration.useExternalPianoIslandIPC else { return }
         let metrics = viewModel.metrics
         let frame = animationEngine.evaluate(atMs: nowMs, metrics: metrics)
         lastEvaluatedFrame = frame

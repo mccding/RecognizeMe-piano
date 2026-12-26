@@ -25,9 +25,9 @@ nonisolated enum LockScreenUnlockGateDefaults {
     /// a returning person triggers hands-free ALS wake.
     static let absenceThresholdSeconds: TimeInterval = 1.5
 
-    /// Brief post-lock settle window ignoring trailing lock-triggering input
-    /// (e.g. `Ctrl+Cmd+Q` keyDown or Apple Menu -> Lock Screen click right at lock onset).
-    static let postLockInputGraceSeconds: TimeInterval = 0.25
+    /// Post-lock settle window ignoring trailing lock-triggering input
+    /// (e.g. `Ctrl+Cmd+Q` keyDown, power/lock button release, touch lift, or Apple Menu -> Lock Screen click).
+    static let postLockInputGraceSeconds: TimeInterval = 0.65
 
     /// Maximum age of a recent sleep/display wake event still classifying an incoming
     /// lock-screen transition as sleep-wake passthrough.

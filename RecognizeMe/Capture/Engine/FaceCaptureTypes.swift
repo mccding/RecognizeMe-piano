@@ -17,6 +17,7 @@ import CryptoKit
 import Darwin
 import Foundation
 import IOKit
+import os
 import Security
 import Synchronization
 
@@ -319,14 +320,19 @@ private nonisolated struct CMIODeviceCatalog: Sendable {
 /// rather than `.builtInWideAngleCamera`. Only a camera passing ALL SIX anchors below is
 /// reclassified as `.builtIn`:
 ///   1. `uniqueID == PIANO_FRONT_ID` (`6A1F2A8E-4C2B-4E8F-9B57-50494E4F0002`, excludes 0001/0003)
-///   2. `modelID == "Xiaomi Pad 8 Pro"` AND `manufacturer == "UniXNU-piano"`
+///   2. `modelID == "Xiaomi Pad 8 Pro"` AND `manufacturer` is `"UniXNU-piano"`
+///      (or omitted / `"Unknown"` on macOS 27.3 CMIO Provider passthrough when all other hard anchors pass)
 ///   3. `transportType == 0x626c746e` (`'bltn'`)
-///   4. `plugInBundleID` in `LaunchCMIOUserExtensionsAgent` / `com.unixnu.PianoCamera.Extension`
+///   4. `plugInBundleID` in `LaunchCMIOUserExtensionsAgent` / `registerassistantservice` /
+///      `com.unixnu.PianoCamera.Extension` (or omitted when all other hard anchors pass)
 ///   5. `/Library/SystemExtensions/db.plist` (`lstat` regular file, `uid == 0`, `!(mode & 0022)`)
 ///      reports `com.unixnu.PianoCamera.Extension` as `activated_enabled` and on-disk executable
-///      `CDHash` strictly equals `stagedCdhash`
-///   6. Kernel `IORegistry("PianoCamera")` service is alive and `piano-camera-pattern != 1`
+///      `kSecCodeInfoCdHashes` / `kSecCodeInfoUnique` matches `stagedCdhash`
+///   6. Kernel `IORegistry("PianoCamera")` service is alive (default `piano-camera-pattern = 1`
+///      only adds synthetic test source `...0001`; anchor 1 strictly locks `...0002`)
 nonisolated enum PianoCameraTrust {
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "PianoCameraTrust")
+
     static let frontUniqueID = "6A1F2A8E-4C2B-4E8F-9B57-50494E4F0002"
     static let expectedModelID = "Xiaomi Pad 8 Pro"
     static let expectedManufacturer = "UniXNU-piano"
@@ -334,10 +340,47 @@ nonisolated enum PianoCameraTrust {
     static let extensionBundleID = "com.unixnu.PianoCamera.Extension"
     static let allowedPlugInBundleIDs: Set<String> = [
         "com.apple.cmio.LaunchCMIOUserExtensionsAgent",
+        "com.apple.cmio.registerassistantservice",
         extensionBundleID,
     ]
     static let systemExtensionsDBPath = "/Library/SystemExtensions/db.plist"
     static let ioServiceClassName = "PianoCamera"
+
+    /// Accepts `"UniXNU-piano"`, or omitted/`"Unknown"` when macOS 27.3 CMIO does not forward
+    /// Provider `manufacturer` onto the device. Rejects any other non-empty third-party vendor.
+    static func isAllowedManufacturer(_ raw: String?) -> Bool {
+        guard let normalized = ExternalCameraMatchIdentity.normalizedManufacturer(raw) else {
+            return true
+        }
+        return normalized == expectedManufacturer
+            || normalized.caseInsensitiveCompare("Unknown") == .orderedSame
+    }
+
+    /// Accepts allowlisted PianoCamera CMIO plug-in IDs, or omitted/empty when all other
+    /// hard anchors pass. Rejects any other non-empty third-party plug-in ID (e.g. OBS).
+    static func isAllowedPlugInBundleID(_ raw: String?) -> Bool {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return true
+        }
+        return allowedPlugInBundleIDs.contains(trimmed)
+    }
+
+    /// Returns the first failing identity anchor name for anchors 1–4, or `nil` if all match.
+    private static func firstFailingIdentityAnchor(
+        uniqueID: String,
+        modelID: String,
+        manufacturer: String?,
+        transportType: Int32,
+        plugInBundleID: String?
+    ) -> String? {
+        guard uniqueID == frontUniqueID else { return "uniqueID" }
+        guard modelID == expectedModelID else { return "modelID" }
+        guard isAllowedManufacturer(manufacturer) else { return "manufacturer" }
+        guard transportType == expectedTransportType else { return "transportType" }
+        guard isAllowedPlugInBundleID(plugInBundleID) else { return "plugInBundleID" }
+        return nil
+    }
 
     /// Fast, side-effect-free check of anchors 1–4.
     static func matchesIdentityAnchors(
@@ -347,19 +390,35 @@ nonisolated enum PianoCameraTrust {
         transportType: Int32,
         plugInBundleID: String?
     ) -> Bool {
-        guard uniqueID == frontUniqueID,
-              modelID == expectedModelID,
-              ExternalCameraMatchIdentity.normalizedManufacturer(manufacturer) == expectedManufacturer,
-              transportType == expectedTransportType,
-              let plugInBundleID,
-              allowedPlugInBundleIDs.contains(plugInBundleID) else {
-            return false
-        }
-        return true
+        firstFailingIdentityAnchor(
+            uniqueID: uniqueID,
+            modelID: modelID,
+            manufacturer: manufacturer,
+            transportType: transportType,
+            plugInBundleID: plugInBundleID
+        ) == nil
+    }
+
+    private static func logRejection(
+        anchor: String,
+        modelID: String,
+        manufacturer: String?,
+        transportType: Int32,
+        plugInBundleID: String?,
+        dbStatus: String,
+        ioStatus: String
+    ) {
+        let mfgLabel = ExternalCameraMatchIdentity.normalizedManufacturer(manufacturer) ?? "<nil>"
+        let trimmedPlugIn = plugInBundleID?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let plugInLabel = trimmedPlugIn.isEmpty ? "<nil>" : trimmedPlugIn
+        let transportHex = String(format: "0x%08x", UInt32(bitPattern: transportType))
+        logger.warning(
+            "PianoCameraTrust rejected anchor=\(anchor, privacy: .public) model=\(modelID, privacy: .public) mfg=\(mfgLabel, privacy: .public) transport=\(transportHex, privacy: .public) plugIn=\(plugInLabel, privacy: .public) db=\(dbStatus, privacy: .public) io=\(ioStatus, privacy: .public)"
+        )
     }
 
     /// Full six-fold live verification including `sysextd` db.plist CDHash check and
-    /// `IORegistry("PianoCamera")` service / pattern check.
+    /// `IORegistry("PianoCamera")` service liveness check.
     static func isVerifiedFrontCamera(
         uniqueID: String,
         modelID: String,
@@ -367,62 +426,104 @@ nonisolated enum PianoCameraTrust {
         transportType: Int32,
         plugInBundleID: String?
     ) -> Bool {
-        guard matchesIdentityAnchors(
+        guard uniqueID == frontUniqueID else {
+            return false
+        }
+        if let failingAnchor = firstFailingIdentityAnchor(
             uniqueID: uniqueID,
             modelID: modelID,
             manufacturer: manufacturer,
             transportType: transportType,
             plugInBundleID: plugInBundleID
-        ) else {
+        ) {
+            logRejection(
+                anchor: failingAnchor,
+                modelID: modelID,
+                manufacturer: manufacturer,
+                transportType: transportType,
+                plugInBundleID: plugInBundleID,
+                dbStatus: "skipped",
+                ioStatus: "skipped"
+            )
             return false
         }
-        guard verifySystemExtensionDBAndCDHash() else {
+        let dbResult = verifySystemExtensionDBAndCDHashStatus()
+        guard dbResult.ok else {
+            logRejection(
+                anchor: "db.plist",
+                modelID: modelID,
+                manufacturer: manufacturer,
+                transportType: transportType,
+                plugInBundleID: plugInBundleID,
+                dbStatus: dbResult.reason,
+                ioStatus: "skipped"
+            )
             return false
         }
-        return verifyKernelIORegistryAnchor()
+        let ioAlive = verifyKernelIORegistryAnchor()
+        guard ioAlive else {
+            logRejection(
+                anchor: "IORegistry",
+                modelID: modelID,
+                manufacturer: manufacturer,
+                transportType: transportType,
+                plugInBundleID: plugInBundleID,
+                dbStatus: dbResult.reason,
+                ioStatus: "missing"
+            )
+            return false
+        }
+        return true
     }
 
     /// Anchor 5: verifies `/Library/SystemExtensions/db.plist` ownership/permissions,
-    /// `activated_enabled` state, and exact on-disk executable `CDHash == stagedCdhash`.
+    /// `activated_enabled` state, and on-disk executable CDHash matching `stagedCdhash`.
     static func verifySystemExtensionDBAndCDHash(dbPath: String = systemExtensionsDBPath) -> Bool {
+        verifySystemExtensionDBAndCDHashStatus(dbPath: dbPath).ok
+    }
+
+    static func verifySystemExtensionDBAndCDHashStatus(
+        dbPath: String = systemExtensionsDBPath
+    ) -> (ok: Bool, reason: String) {
         var st = stat()
         guard lstat(dbPath, &st) == 0,
               (st.st_mode & S_IFMT) == S_IFREG,
               st.st_uid == 0,
               (st.st_mode & 0o022) == 0 else {
-            return false
+            return (false, "db_lstat_failed")
         }
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: dbPath), options: .mappedIfSafe),
               let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
               let extensions = plist["extensions"] as? [[String: Any]] else {
-            return false
+            return (false, "db_plist_parse_failed")
         }
         guard let record = extensions.first(where: { ($0["identifier"] as? String) == extensionBundleID }),
               (record["state"] as? String) == "activated_enabled" else {
-            return false
+            return (false, "db_extension_not_activated")
         }
         guard let expectedCDHash = normalizedCDHashData(from: record["stagedCdhash"]),
-              !expectedCDHash.isEmpty else {
-            return false
+              expectedCDHash.count >= 20 else {
+            return (false, "db_cdhash_invalid")
         }
         guard let bundleURL = extractBundleURL(from: record["stagedBundleURL"]) else {
-            return false
+            return (false, "db_bundle_url_invalid")
         }
         var bundleStat = stat()
         guard lstat(bundleURL.path, &bundleStat) == 0,
               (bundleStat.st_mode & S_IFMT) == S_IFDIR,
               bundleStat.st_uid == 0,
               (bundleStat.st_mode & 0o022) == 0 else {
-            return false
+            return (false, "db_bundle_lstat_failed")
         }
-        guard let executableURL = Bundle(url: bundleURL)?.executableURL,
-              let actualCDHash = readExecutableCDHash(at: executableURL) else {
-            return false
+        guard let executableURL = Bundle(url: bundleURL)?.executableURL else {
+            return (false, "db_executable_missing")
         }
-        return actualCDHash == expectedCDHash
+        return matchesExecutableCDHash(at: executableURL, expectedCDHash: expectedCDHash)
     }
 
-    /// Anchor 6: verifies `IORegistry("PianoCamera")` service is alive and `piano-camera-pattern != 1`.
+    /// Anchor 6: verifies `IORegistry("PianoCamera")` service is alive.
+    /// `piano-camera-pattern` defaults to `1` in `PianoCamera.cpp` to also expose synthetic
+    /// test source `...0001`; real front camera `PIANO_FRONT_ID` (`...0002`) stays active.
     static func verifyKernelIORegistryAnchor() -> Bool {
         guard let matching = IOServiceMatching(ioServiceClassName) else {
             return false
@@ -431,24 +532,7 @@ nonisolated enum PianoCameraTrust {
         guard service != IO_OBJECT_NULL else {
             return false
         }
-        defer { IOObjectRelease(service) }
-
-        if let rawPattern = IORegistryEntryCreateCFProperty(
-            service,
-            "piano-camera-pattern" as CFString,
-            kCFAllocatorDefault,
-            0
-        )?.takeRetainedValue() {
-            if let num = rawPattern as? NSNumber {
-                if num.int64Value == 1 {
-                    return false
-                }
-            } else if let bytes = rawPattern as? Data, let firstByte = bytes.first {
-                if firstByte == 1 {
-                    return false
-                }
-            }
-        }
+        IOObjectRelease(service)
         return true
     }
 
@@ -493,11 +577,16 @@ nonisolated enum PianoCameraTrust {
         return nil
     }
 
-    private static func readExecutableCDHash(at url: URL) -> Data? {
+    /// Matches `expectedCDHash` against all `Data` entries in `kSecCodeInfoCdHashes` as well as
+    /// `kSecCodeInfoUnique` (covers 20-byte SHA-1 `stagedCdhash` and 20/32-byte SHA-256 hashes).
+    private static func matchesExecutableCDHash(
+        at url: URL,
+        expectedCDHash: Data
+    ) -> (ok: Bool, reason: String) {
         var staticCode: SecStaticCode?
         guard SecStaticCodeCreateWithPath(url as CFURL, [], &staticCode) == errSecSuccess,
               let staticCode else {
-            return nil
+            return (false, "sec_static_code_failed")
         }
         var infoRef: CFDictionary?
         guard SecCodeCopySigningInformation(
@@ -506,15 +595,26 @@ nonisolated enum PianoCameraTrust {
             &infoRef
         ) == errSecSuccess,
               let info = infoRef as? [String: Any] else {
-            return nil
+            return (false, "sec_signing_info_failed")
+        }
+        var candidates: [Data] = []
+        if let hashes = info[kSecCodeInfoCdHashes as String] as? [Data] {
+            for hash in hashes where !hash.isEmpty {
+                candidates.append(hash)
+            }
         }
         if let unique = info[kSecCodeInfoUnique as String] as? Data, !unique.isEmpty {
-            return unique
+            candidates.append(unique)
         }
-        if let hashes = info[kSecCodeInfoCdHashes as String] as? [Data], let first = hashes.first, !first.isEmpty {
-            return first
+        guard !candidates.isEmpty else {
+            return (false, "cdhash_missing")
         }
-        return nil
+        let matched = candidates.contains { candidate in
+            candidate == expectedCDHash
+                || (candidate.count >= expectedCDHash.count
+                    && candidate.prefix(expectedCDHash.count) == expectedCDHash)
+        }
+        return matched ? (true, "ok") : (false, "cdhash_mismatch")
     }
 }
 
@@ -702,10 +802,11 @@ nonisolated enum CameraDeviceSelector {
     static func isVirtualCamera(_ device: AVCaptureDevice) -> Bool {
         let catalog = CMIODeviceCatalog.current()
         let meta = catalog.metadata(for: device)
+        let resolvedManufacturer = meta.manufacturer ?? ExternalCameraMatchIdentity.normalizedManufacturer(device.manufacturer)
         let isVerifiedPiano = PianoCameraTrust.isVerifiedFrontCamera(
             uniqueID: device.uniqueID,
             modelID: device.modelID,
-            manufacturer: meta.manufacturer,
+            manufacturer: resolvedManufacturer,
             transportType: device.transportType,
             plugInBundleID: meta.plugInBundleID
         )
@@ -731,8 +832,7 @@ nonisolated enum CameraDeviceSelector {
             return true
         }
         if isVerifiedPianoFrontCamera,
-           let plugInBundleID,
-           PianoCameraTrust.allowedPlugInBundleIDs.contains(plugInBundleID) {
+           PianoCameraTrust.isAllowedPlugInBundleID(plugInBundleID) {
             return hasVirtualName(modelID: modelID, localizedName: localizedName)
         }
         if let plugInBundleID {
@@ -768,8 +868,7 @@ nonisolated enum CameraDeviceSelector {
     ) -> Bool {
         guard device.isConnected,
               !device.isSuspended,
-              !disallowedNonPhysicalTransportTypes.contains(device.transportType),
-              let plugInBundleID else {
+              !disallowedNonPhysicalTransportTypes.contains(device.transportType) else {
             return false
         }
         let resolvedManufacturer = manufacturer ?? ExternalCameraMatchIdentity.normalizedManufacturer(device.manufacturer)
@@ -783,11 +882,18 @@ nonisolated enum CameraDeviceSelector {
         guard device.deviceType == .builtInWideAngleCamera || (device.deviceType == .external && isVerifiedPiano) else {
             return false
         }
-        let hasValidSignature = isVerifiedPiano
-            || hasValidBuiltInPlugInSignature(bundleID: plugInBundleID)
-            || (HostPlatform.current.isIntelHardware
-                && intelBuiltInUVCPlugInBundleIDs.contains(plugInBundleID)
-                && hasValidExternalPlugInSignature(bundleID: plugInBundleID))
+        let hasValidSignature: Bool
+        if isVerifiedPiano {
+            hasValidSignature = true
+        } else {
+            guard let plugInBundleID, !plugInBundleID.isEmpty else {
+                return false
+            }
+            hasValidSignature = hasValidBuiltInPlugInSignature(bundleID: plugInBundleID)
+                || (HostPlatform.current.isIntelHardware
+                    && intelBuiltInUVCPlugInBundleIDs.contains(plugInBundleID)
+                    && hasValidExternalPlugInSignature(bundleID: plugInBundleID))
+        }
         return isUsableBuiltInCamera(
             deviceType: device.deviceType,
             isConnected: device.isConnected,
@@ -824,17 +930,18 @@ nonisolated enum CameraDeviceSelector {
                 modelID: modelID,
                 localizedName: localizedName,
                 isVerifiedPianoFrontCamera: isVerifiedPianoFrontCamera
-              ),
-              let plugInBundleID else {
+              ) else {
             return false
         }
         if isVerifiedPianoFrontCamera
             && transportType == PianoCameraTrust.expectedTransportType
             && modelID == PianoCameraTrust.expectedModelID
-            && PianoCameraTrust.allowedPlugInBundleIDs.contains(plugInBundleID) {
+            && PianoCameraTrust.isAllowedPlugInBundleID(plugInBundleID) {
             return true
         }
-        guard deviceType == .builtInWideAngleCamera else {
+        guard deviceType == .builtInWideAngleCamera,
+              let plugInBundleID,
+              !plugInBundleID.isEmpty else {
             return false
         }
         if isAllowedBuiltInPlugIn(
@@ -1477,10 +1584,11 @@ nonisolated enum CameraDeviceSelector {
             isExternalUsable: Bool
         )] = discovery.devices.map { device in
             let meta = catalog.metadata(for: device)
+            let resolvedManufacturer = meta.manufacturer ?? ExternalCameraMatchIdentity.normalizedManufacturer(device.manufacturer)
             let isVerifiedPiano = PianoCameraTrust.isVerifiedFrontCamera(
                 uniqueID: device.uniqueID,
                 modelID: device.modelID,
-                manufacturer: meta.manufacturer,
+                manufacturer: resolvedManufacturer,
                 transportType: device.transportType,
                 plugInBundleID: meta.plugInBundleID
             )

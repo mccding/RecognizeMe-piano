@@ -173,6 +173,7 @@ nonisolated final class SystemRecognizeMeKeychainBackend: RecognizeMeKeychainBac
         case errSecMissingEntitlement, // -34018
              errSecNotAvailable,       // -25291 (no SEP / keychain service unavailable)
              errSecUnimplemented,      // -4
+             -25294,                   // errSecNoSuchKeychain (Data Protection DB absent on non-SEP host)
              -25320:                   // errSecNoSuchClass on older/non-SEP secd
             return true
         default:
@@ -474,6 +475,8 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
         }
     }
 
+    private static let storeLogger = Logger(subsystem: "ryo.RecognizeMe", category: "Keychain")
+
     @discardableResult
     func upsert(_ data: Data, label: String) -> OSStatus {
         let dpStatus = backend.upsert(
@@ -489,14 +492,19 @@ nonisolated struct RecognizeMeKeychainItemStore: Sendable {
             return errSecSuccess
         }
         if SystemRecognizeMeKeychainBackend.shouldFallbackToLegacyKeychain(for: dpStatus) {
-            return backend.upsert(
+            let legacyStatus = backend.upsert(
                 service: service,
                 account: account,
                 data: data,
                 label: label,
                 dataProtection: false
             )
+            if legacyStatus != errSecSuccess {
+                Self.storeLogger.error("Keychain legacy fallback upsert failed service=\(self.service, privacy: .public) dpStatus=\(dpStatus, privacy: .public) legacyStatus=\(legacyStatus, privacy: .public).")
+            }
+            return legacyStatus
         }
+        Self.storeLogger.error("Keychain DP upsert failed without fallback service=\(self.service, privacy: .public) dpStatus=\(dpStatus, privacy: .public).")
         return dpStatus
     }
 

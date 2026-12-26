@@ -17,6 +17,7 @@
 import CoreGraphics
 import CoreImage
 import Foundation
+import os
 import Synchronization
 import Vision
 
@@ -57,16 +58,27 @@ nonisolated final class FaceAligner: @unchecked Sendable {
         CGPoint(x: 70.7299, y: 92.2041), // right mouth corner
     ]
 
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
     private static let grayColorSpace: CGColorSpace = CGColorSpaceCreateDeviceGray()
 
     private let ciContext: CIContext
+    private let softwareCIContext: CIContext
+    private let prefersSoftwareRenderer: Bool
     private let visionRequests = Mutex<VisionRequests>(VisionRequests())
 
     init() {
+        self.prefersSoftwareRenderer = PianoCameraTrust.isPianoHardwarePresent()
         self.ciContext = CIContext(options: [
             .useSoftwareRenderer: false,
             .cacheIntermediates: false,
         ])
+        self.softwareCIContext = CIContext(options: [
+            .useSoftwareRenderer: true,
+            .cacheIntermediates: false,
+        ])
+        if self.prefersSoftwareRenderer {
+            Self.logger.notice("Piano hardware detected; FaceAligner using software CIContext for .L8 grayscale rendering.")
+        }
     }
 
     /// Detects landmarks on `image` (if not supplied) and returns an aligned grayscale square crop.
@@ -445,10 +457,14 @@ nonisolated final class FaceAligner: @unchecked Sendable {
         let rect = CGRect(x: 0, y: 0, width: sideLength, height: sideLength)
         // `CIContext.render(_:toBitmap:...)` writes top-down row-major uint8 grayscale directly
         // into `[UInt8]` in ONE pass, matching `createCGImage` + `CGContext.draw` without extra copies.
+        // On Piano (SM8750 / Adreno Metal V2), render directly with the software CIContext (< 0.3 ms
+        // at 112x112) to avoid Metal .L8 black frames or format errors; on other hosts fall back to
+        // software rendering if the hardware render yields an all-zero bitmap.
         var pixels = [UInt8](repeating: 0, count: sideLength * sideLength)
+        let activeContext = prefersSoftwareRenderer ? softwareCIContext : ciContext
         let rendered: Bool = pixels.withUnsafeMutableBytes { rawBuf in
             guard let ptr = rawBuf.baseAddress else { return false }
-            ciContext.render(
+            activeContext.render(
                 ciImage,
                 toBitmap: ptr,
                 rowBytes: sideLength,
@@ -459,6 +475,24 @@ nonisolated final class FaceAligner: @unchecked Sendable {
             return true
         }
         guard rendered else { return nil }
+
+        if !prefersSoftwareRenderer && !pixels.contains(where: { $0 != 0 }) {
+            Self.logger.warning("Hardware CIContext .L8 render produced all-zero bitmap; retrying with software CIContext.")
+            let fallbackOK: Bool = pixels.withUnsafeMutableBytes { rawBuf in
+                guard let ptr = rawBuf.baseAddress else { return false }
+                softwareCIContext.render(
+                    ciImage,
+                    toBitmap: ptr,
+                    rowBytes: sideLength,
+                    bounds: rect,
+                    format: .L8,
+                    colorSpace: Self.grayColorSpace
+                )
+                return true
+            }
+            guard fallbackOK else { return nil }
+        }
+
         return GrayscaleFaceCrop(
             sideLength: sideLength,
             pixels: pixels,

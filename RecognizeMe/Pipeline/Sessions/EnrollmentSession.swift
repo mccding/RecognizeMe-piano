@@ -15,6 +15,7 @@
 
 import CoreGraphics
 import Foundation
+import os
 import Synchronization
 
 /// Enrollment completion metadata.
@@ -43,6 +44,8 @@ nonisolated enum EnrollmentSessionResult: Equatable, Sendable {
 
 /// Session-level enrollment orchestrator bridging Capture -> Model Provider -> Adjudication Vault.
 nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendable {
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
+
     private struct SessionState: Sendable {
         var activeUserID: UUID?
         var activeFaceRole: EnrolledFaceRole = .primary
@@ -140,9 +143,11 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
         }
 
         guard started, !cancelled, let uid = userID else {
+            Self.logger.error("EnrollmentSession.finish rejected: started=\(started, privacy: .public) cancelled=\(cancelled, privacy: .public) hasUID=\(userID != nil, privacy: .public).")
             return .failure
         }
         guard !samples.isEmpty else {
+            Self.logger.error("EnrollmentSession.finish rejected: zero extracted feature samples.")
             return .cropFailure
         }
 
@@ -155,6 +160,7 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
             let sims = nonCenterEmbeddings.map { FacePrintVectorMath.cosineSimilarity(centerMean, $0) }
             let meanSim = sims.reduce(Float(0), +) / Float(sims.count)
             if meanSim < minIntraBatchConsistency {
+                Self.logger.warning("EnrollmentSession.finish rejected cropSimilarityFailure: meanSim=\(meanSim, privacy: .public) < min=\(self.minIntraBatchConsistency, privacy: .public) (center=\(centerEmbeddings.count, privacy: .public) nonCenter=\(nonCenterEmbeddings.count, privacy: .public)).")
                 return .cropSimilarityFailure
             }
         } else if samples.count >= 2 {
@@ -169,6 +175,7 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
             if !looSims.isEmpty {
                 let meanSim = looSims.reduce(Float(0), +) / Float(looSims.count)
                 if meanSim < minIntraBatchConsistency {
+                    Self.logger.warning("EnrollmentSession.finish rejected single-bucket cropSimilarityFailure: meanSim=\(meanSim, privacy: .public) < min=\(self.minIntraBatchConsistency, privacy: .public) (samples=\(samples.count, privacy: .public)).")
                     return .cropSimilarityFailure
                 }
             }
@@ -195,7 +202,15 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
                 usedFewerAngles: usedFewerAngles,
                 providerID: provider.providerIdentifier
             ))
+        } catch let storageError as EnrollmentStorageError {
+            Self.logger.error("registerEnrolledTemplate failed with EnrollmentStorageError: \(String(describing: storageError), privacy: .public)")
+            return .failure
+        } catch let vaultFailure as VaultLoadFailure {
+            Self.logger.error("registerEnrolledTemplate failed with VaultLoadFailure: \(vaultFailure.diagnostic, privacy: .public)")
+            return .failure
         } catch {
+            let nsErr = error as NSError
+            Self.logger.error("registerEnrolledTemplate failed domain=\(nsErr.domain, privacy: .public) code=\(nsErr.code, privacy: .public) desc=\(nsErr.localizedDescription, privacy: .public)")
             return .failure
         }
     }
@@ -226,6 +241,7 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
     ) async -> Bool {
         let targetUserID = target.replacingUserID ?? batch.enrollmentID
         if let precheckError = await start(userID: targetUserID, faceRole: target.role), !precheckError.isSuccess {
+            Self.logger.error("EnrollmentSession.start failed: \(String(describing: precheckError), privacy: .public) (providerAvailable=\(self.provider.isAvailable, privacy: .public)).")
             return false
         }
 
@@ -234,6 +250,7 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
             guard self.state.withLock({ $0.isStarted && !$0.isCancelled }) else { return 0 }
             var alignedPairs: [(sample: FaceCropSample, crop: GrayscaleFaceCrop)] = []
             alignedPairs.reserveCapacity(orderedSamples.count)
+            var alignFailures = 0
             for sample in orderedSamples {
                 if let aligned = self.aligner.alignAndExtractGrayscale(
                     from: sample.image,
@@ -241,27 +258,21 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
                     precomputedFivePoints: sample.fivePoints
                 ) {
                     alignedPairs.append((sample, aligned))
+                } else {
+                    alignFailures += 1
                 }
             }
-            guard !alignedPairs.isEmpty else { return 0 }
+            guard !alignedPairs.isEmpty else {
+                Self.logger.error("EnrollmentSession alignment failed for all \(orderedSamples.count, privacy: .public) samples (alignFailures=\(alignFailures, privacy: .public)).")
+                return 0
+            }
 
             var features: [EnrollmentFeatureSample] = []
             features.reserveCapacity(alignedPairs.count)
-            if let outputs = try? self.provider.extractFacePrints(from: alignedPairs.map(\.crop)),
-               outputs.count == alignedPairs.count {
-                for (pair, output) in zip(alignedPairs, outputs) {
-                    features.append(EnrollmentFeatureSample(
-                        direction: pair.sample.direction,
-                        embedding: output.embedding,
-                        rawQualityScore: output.confidence,
-                        captureQuality: pair.sample.metadata.captureQuality,
-                        detectionConfidence: pair.sample.metadata.detectionConfidence
-                    ))
-                }
-            } else {
-                // Resilient per-crop fallback if any single crop in the batch failed inference.
-                for pair in alignedPairs {
-                    if let output = try? self.provider.extractFacePrint(from: pair.crop) {
+            do {
+                let outputs = try self.provider.extractFacePrints(from: alignedPairs.map(\.crop))
+                if outputs.count == alignedPairs.count {
+                    for (pair, output) in zip(alignedPairs, outputs) {
                         features.append(EnrollmentFeatureSample(
                             direction: pair.sample.direction,
                             embedding: output.embedding,
@@ -270,7 +281,36 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
                             detectionConfidence: pair.sample.metadata.detectionConfidence
                         ))
                     }
+                } else {
+                    Self.logger.warning("extractFacePrints output count mismatch (\(outputs.count, privacy: .public) vs \(alignedPairs.count, privacy: .public)); retrying per-crop.")
+                    throw FacePrintProviderError.predictionFailed("Batch output count mismatch.")
                 }
+            } catch {
+                Self.logger.warning("Batch extractFacePrints failed: \(error.localizedDescription, privacy: .public); falling back to per-crop extraction.")
+                var singleFailures = 0
+                var lastSingleError: String = "none"
+                for pair in alignedPairs {
+                    do {
+                        let output = try self.provider.extractFacePrint(from: pair.crop)
+                        features.append(EnrollmentFeatureSample(
+                            direction: pair.sample.direction,
+                            embedding: output.embedding,
+                            rawQualityScore: output.confidence,
+                            captureQuality: pair.sample.metadata.captureQuality,
+                            detectionConfidence: pair.sample.metadata.detectionConfidence
+                        ))
+                    } catch {
+                        singleFailures += 1
+                        lastSingleError = error.localizedDescription
+                    }
+                }
+                if singleFailures > 0 {
+                    Self.logger.error("Per-crop extractFacePrint had \(singleFailures, privacy: .public)/\(alignedPairs.count, privacy: .public) failures (last=\(lastSingleError, privacy: .public)).")
+                }
+            }
+
+            if features.isEmpty {
+                Self.logger.error("EnrollmentSession extracted zero features from \(alignedPairs.count, privacy: .public) aligned crops (alignFailures=\(alignFailures, privacy: .public)).")
             }
 
             return self.state.withLock { s in
@@ -286,6 +326,9 @@ nonisolated final class EnrollmentSession: FaceEnrollmentSampleConsumer, Sendabl
         }
 
         let result = await finish(usedFewerAngles: batch.usedFewerAngles)
+        if !result.isSuccess {
+            Self.logger.error("EnrollmentSession.finish failed with result=\(String(describing: result), privacy: .public).")
+        }
         return result.isSuccess
     }
 }

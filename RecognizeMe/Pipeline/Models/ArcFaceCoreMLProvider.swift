@@ -19,9 +19,12 @@
 
 import CoreML
 import Foundation
+import os
 import QuartzCore
 
 nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPrewarmable, @unchecked Sendable {
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
+
     let kind: FacePrintProviderKind = .coreMLArcFace
     let providerIdentifier: String = "coreml.adaface_ir50_webface4m_fp16"
     let inputSideLength: Int = 112
@@ -56,8 +59,16 @@ nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPre
         }
 
         let loadedModel: MLModel
+        let compiledURL: URL
+        let activeComputeUnits: MLComputeUnits
         do {
-            loadedModel = try GrayscaleCoreMLModelRunner.loadModel(at: resolvedURL, computeUnits: computeUnits)
+            let loaded = try GrayscaleCoreMLModelRunner.loadModelWithCPUFallback(
+                at: resolvedURL,
+                preferredComputeUnits: computeUnits
+            )
+            loadedModel = loaded.model
+            compiledURL = loaded.compiledURL
+            activeComputeUnits = loaded.activeComputeUnits
         } catch {
             throw FacePrintProviderError.modelLoadFailed("\(error.localizedDescription)")
         }
@@ -68,7 +79,9 @@ nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPre
             self.runner = try GrayscaleCoreMLModelRunner(
                 model: loadedModel,
                 inputFeatureName: inputFeatureName,
-                inputSideLength: inputSideLength
+                inputSideLength: inputSideLength,
+                modelURL: compiledURL,
+                activeComputeUnits: activeComputeUnits
             )
         } catch {
             throw FacePrintProviderError.modelLoadFailed("Reusable MLMultiArray allocation failed: \(error.localizedDescription)")
@@ -97,7 +110,17 @@ nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPre
         }
 
         let elapsedMs = (CACurrentMediaTime() - startTime) * 1000.0
-        return try decodeOutput(output, inferenceMilliseconds: elapsedMs)
+        do {
+            return try decodeOutput(output, inferenceMilliseconds: elapsedMs, rejectZeroNorm: runner.activeComputeUnits != .cpuOnly)
+        } catch {
+            guard runner.switchToCPUFallbackIfPossible(reason: error.localizedDescription) else {
+                throw error
+            }
+            let retryStart = CACurrentMediaTime()
+            let retryOutput = try runner.predict(grayscalePixels: crop.pixels)
+            let retryMs = (CACurrentMediaTime() - retryStart) * 1000.0
+            return try decodeOutput(retryOutput, inferenceMilliseconds: retryMs, rejectZeroNorm: false)
+        }
     }
 
     func extractFacePrints(from crops: [GrayscaleFaceCrop]) throws -> [FacePrintOutput] {
@@ -121,10 +144,27 @@ nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPre
         }
 
         let perCropMs = ((CACurrentMediaTime() - startTime) * 1000.0) / Double(crops.count)
-        return try outputs.map { try decodeOutput($0, inferenceMilliseconds: perCropMs) }
+        do {
+            return try outputs.map { try decodeOutput($0, inferenceMilliseconds: perCropMs, rejectZeroNorm: runner.activeComputeUnits != .cpuOnly) }
+        } catch {
+            guard runner.switchToCPUFallbackIfPossible(reason: error.localizedDescription) else {
+                throw error
+            }
+            let retryStart = CACurrentMediaTime()
+            let retryOutputs = try runner.predictBatch(grayscalePixelBatches: crops.map(\.pixels))
+            guard retryOutputs.count == crops.count else {
+                throw FacePrintProviderError.predictionFailed("CoreML batch retry output count mismatch (\(retryOutputs.count) vs \(crops.count)).")
+            }
+            let retryPerCropMs = ((CACurrentMediaTime() - retryStart) * 1000.0) / Double(crops.count)
+            return try retryOutputs.map { try decodeOutput($0, inferenceMilliseconds: retryPerCropMs, rejectZeroNorm: false) }
+        }
     }
 
-    private func decodeOutput(_ output: MLFeatureProvider, inferenceMilliseconds: Double) throws -> FacePrintOutput {
+    private func decodeOutput(
+        _ output: MLFeatureProvider,
+        inferenceMilliseconds: Double,
+        rejectZeroNorm: Bool
+    ) throws -> FacePrintOutput {
         guard let embArray = output.featureValue(for: embeddingFeatureName)?.multiArrayValue else {
             throw FacePrintProviderError.predictionFailed("Missing output tensor '\(embeddingFeatureName)'.")
         }
@@ -139,6 +179,10 @@ nonisolated final class ArcFaceCoreMLProvider: FacePrintModelProvider, CoreMLPre
 
         // Guarantee strict L2 normalization (`||v||_2 == 1.0`, `eps = 1e-4`).
         let (normalizedEmbedding, rawNorm) = FacePrintVectorMath.l2Normalize(rawEmbedding)
+        if rejectZeroNorm && (!rawNorm.isFinite || rawNorm <= FacePrintVectorMath.l2NormEpsilon) {
+            Self.logger.warning("CoreML non-CPU backend returned degenerate embedding norm=\(rawNorm, privacy: .public); requesting .cpuOnly fallback.")
+            throw FacePrintProviderError.predictionFailed("Degenerate zero-norm embedding produced by non-CPU backend.")
+        }
 
         let confidence: Float
         if let confArray = output.featureValue(for: confidenceFeatureName)?.multiArrayValue,

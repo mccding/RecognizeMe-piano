@@ -19,6 +19,7 @@
 
 import CoreML
 import Foundation
+import os
 import QuartzCore
 import Synchronization
 
@@ -266,6 +267,8 @@ nonisolated final class RecognitionPipelineRuntime: Sendable {
 /// zero model/ANE load during Page 1 tutorial while guaranteeing encrypted template persistence
 /// from transient in-memory face crops once enrollment finishes.
 nonisolated final class LazyRuntimeEnrollmentConsumer: FaceEnrollmentSampleConsumer, Sendable {
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
+
     private let runtime: RecognitionPipelineRuntime
     private let currentTarget: Mutex<FaceEnrollmentTarget>
 
@@ -289,10 +292,18 @@ nonisolated final class LazyRuntimeEnrollmentConsumer: FaceEnrollmentSampleConsu
         let runtime = self.runtime
         let target = self.target()
         return await Task.detached(priority: .userInitiated) {
-            guard let session = try? runtime.makeEnrollmentSession() else {
+            let session: EnrollmentSession
+            do {
+                session = try runtime.makeEnrollmentSession()
+            } catch {
+                Self.logger.error("makeEnrollmentSession failed: \(error.localizedDescription, privacy: .public)")
                 return false
             }
-            return await session.consumeEnrollmentBatch(batch, target: target)
+            let ok = await session.consumeEnrollmentBatch(batch, target: target)
+            if !ok {
+                Self.logger.error("consumeEnrollmentBatch returned false (totalSamples=\(batch.totalSampleCount, privacy: .public) usedFewerAngles=\(batch.usedFewerAngles, privacy: .public)).")
+            }
+            return ok
         }.value
     }
 }

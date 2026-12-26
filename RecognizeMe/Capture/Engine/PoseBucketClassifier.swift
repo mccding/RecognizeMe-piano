@@ -15,6 +15,10 @@ nonisolated struct PoseBucketClassifier: Sendable {
     let effectivePitchOffsetDegrees: Double
     let extremeYawLimitDegrees: Double
     let extremePitchHalfSpanDegrees: Double
+    let isPianoHardware: Bool
+
+    /// Relaxed `.center` bucket for Xiaomi Pad 8 Pro (stand/handheld viewing angles without MacBook lid offset).
+    static let pianoCenterBounds = PoseAngleBounds(pitchRange: -24.0...16.0, yawRange: -22.0...22.0)
 
     /// 9-bucket angle bounds in degrees.
     static let v4Bounds: [FacePoseDirection: PoseAngleBounds] = [
@@ -33,22 +37,34 @@ nonisolated struct PoseBucketClassifier: Sendable {
         self.effectivePitchOffsetDegrees = configuration.effectivePitchOffsetDegrees
         self.extremeYawLimitDegrees = configuration.extremeYawLimitDegrees
         self.extremePitchHalfSpanDegrees = configuration.extremePitchHalfSpanDegrees
+        self.isPianoHardware = configuration.isPianoHardware
     }
 
     init(
         effectivePitchOffsetDegrees: Double,
         extremeYawLimitDegrees: Double = 50.0,
-        extremePitchHalfSpanDegrees: Double = 40.0
+        extremePitchHalfSpanDegrees: Double = 40.0,
+        isPianoHardware: Bool = false
     ) {
         self.effectivePitchOffsetDegrees = effectivePitchOffsetDegrees
         self.extremeYawLimitDegrees = extremeYawLimitDegrees
         self.extremePitchHalfSpanDegrees = extremePitchHalfSpanDegrees
+        self.isPianoHardware = isPianoHardware
     }
 
     /// Iterates directions `0...8` and returns the first bucket whose `(pitchRange + offset, yawRange)`
-    /// contains `(pitchDegrees, yawDegrees)`.
+    /// contains `(pitchDegrees, yawDegrees)`. On Piano tablet hardware, `.center` uses absolute
+    /// `[-24°, +16°]` pitch and `[-22°, +22°]` yaw bounds without the MacBook lid offset.
     func classify(pitchDegrees: Double, yawDegrees: Double) -> FacePoseDirection? {
         for direction in FacePoseDirection.allCases {
+            if direction == .center && isPianoHardware {
+                let bounds = Self.pianoCenterBounds
+                if pitchDegrees >= bounds.pitchRange.lowerBound && pitchDegrees <= bounds.pitchRange.upperBound
+                    && yawDegrees >= bounds.yawRange.lowerBound && yawDegrees <= bounds.yawRange.upperBound {
+                    return .center
+                }
+                continue
+            }
             guard let base = Self.v4Bounds[direction] else { continue }
             let pitchLow = base.pitchRange.lowerBound + effectivePitchOffsetDegrees
             let pitchHigh = base.pitchRange.upperBound + effectivePitchOffsetDegrees

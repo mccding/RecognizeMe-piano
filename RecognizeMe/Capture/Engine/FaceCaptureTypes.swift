@@ -536,6 +536,11 @@ nonisolated enum PianoCameraTrust {
         return true
     }
 
+    /// Returns `true` when running on Xiaomi Pad 8 Pro (`PianoCamera` kernel IOKit service is live).
+    static func isPianoHardwarePresent() -> Bool {
+        verifyKernelIORegistryAnchor()
+    }
+
     private static func extractBundleURL(from raw: Any?) -> URL? {
         let candidate: String?
         if let dict = raw as? [String: Any], let rel = dict["relative"] as? String {
@@ -1929,6 +1934,10 @@ nonisolated struct FaceCaptureConfiguration: Sendable {
     /// Minimum eye aspect ratio (EAR) for frontal eye-closed detection via Vision landmarks.
     var minFrontalEyeAspectRatio: Double = 0.085
 
+    /// True when running on Xiaomi Pad 8 Pro (`PianoCamera` kernel IOKit service active).
+    /// Enables tablet-appropriate `.center` pitch bounds and relaxed soft-ISP EAR gate.
+    var isPianoHardware: Bool = false
+
     /// Minimum interval between consecutive samples accepted into the same bucket.
     var minBucketSampleIntervalSeconds: TimeInterval = 0.08
 
@@ -1943,6 +1952,11 @@ nonisolated struct FaceCaptureConfiguration: Sendable {
 
     static var defaultMac: FaceCaptureConfiguration {
         var config = FaceCaptureConfiguration()
+        if PianoCameraTrust.isPianoHardwarePresent() {
+            config.isPianoHardware = true
+            // Mildly relax frontal EAR gate for 816x458 soft-ISP OV32D40 frames so open eyes are not falsely rejected.
+            config.minFrontalEyeAspectRatio = 0.055
+        }
         #if DEBUG
         if let raw = ProcessInfo.processInfo.environment["RECOGNIZEME_TIMEOUT_SECONDS"],
            let parsed = TimeInterval(raw), parsed > 0 {

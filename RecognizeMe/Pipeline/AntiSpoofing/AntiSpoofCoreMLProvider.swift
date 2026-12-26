@@ -452,10 +452,18 @@ nonisolated final class AntiSpoofCoreMLProvider: AntiSpoofingModelProvider, Core
             throw err
         }
 
-        // 3. Load CoreML model with `.all` compute units (ANE + GPU + CPU on Apple Silicon; GPU + CPU on Intel).
+        // 3. Load CoreML model (uses .cpuOnly upfront on Piano SM8750, or falls back to .cpuOnly on load failure).
         let loadedModel: MLModel
+        let compiledURL: URL
+        let activeComputeUnits: MLComputeUnits
         do {
-            loadedModel = try GrayscaleCoreMLModelRunner.loadModel(at: resolvedURL, computeUnits: computeUnits)
+            let loaded = try GrayscaleCoreMLModelRunner.loadModelWithCPUFallback(
+                at: resolvedURL,
+                preferredComputeUnits: computeUnits
+            )
+            loadedModel = loaded.model
+            compiledURL = loaded.compiledURL
+            activeComputeUnits = loaded.activeComputeUnits
         } catch {
             let err = AntiSpoofProviderError.modelLoadFailed(error.localizedDescription)
             AntiSpoofAuditLog.record(
@@ -490,7 +498,9 @@ nonisolated final class AntiSpoofCoreMLProvider: AntiSpoofingModelProvider, Core
             self.runner = try GrayscaleCoreMLModelRunner(
                 model: loadedModel,
                 inputFeatureName: Self.inputFeatureName,
-                inputSideLength: inputSideLength
+                inputSideLength: inputSideLength,
+                modelURL: compiledURL,
+                activeComputeUnits: activeComputeUnits
             )
         } catch {
             let err = AntiSpoofProviderError.modelLoadFailed(

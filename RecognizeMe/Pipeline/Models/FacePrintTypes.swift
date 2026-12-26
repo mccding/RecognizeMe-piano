@@ -13,6 +13,7 @@ import CoreGraphics
 import CoreML
 import Foundation
 import Metal
+import os
 import QuartzCore
 import Synchronization
 
@@ -267,7 +268,11 @@ nonisolated protocol CoreMLPrewarmable: AnyObject, Sendable {
 /// Shared thread-safe CoreML model loader & reusable `[1, 1, side, side]` grayscale input runner
 /// shared by `ArcFaceCoreMLProvider` and `AntiSpoofCoreMLProvider`.
 nonisolated final class GrayscaleCoreMLModelRunner: @unchecked Sendable {
+    private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
+
     private struct InferenceBuffers: @unchecked Sendable {
+        var model: MLModel
+        var activeComputeUnits: MLComputeUnits
         let inputArray: MLMultiArray
         let featureProvider: MLDictionaryFeatureProvider
     }
@@ -280,35 +285,86 @@ nonisolated final class GrayscaleCoreMLModelRunner: @unchecked Sendable {
         let values: [MLFeatureProvider]
     }
 
-    let model: MLModel
     let inputSideLength: Int
+    private let modelURL: URL?
     private let inputFeatureName: String
     private let inputDataType: MLMultiArrayDataType
     private let buffers: Mutex<InferenceBuffers>
 
+    var model: MLModel {
+        buffers.withLock { $0.model }
+    }
+
+    var activeComputeUnits: MLComputeUnits {
+        buffers.withLock { $0.activeComputeUnits }
+    }
+
+    /// Selects `.cpuOnly` upfront on Xiaomi Pad 8 Pro (`PianoCamera`) to avoid non-Apple ANE /
+    /// Adreno Metal V2 CoreML load crashes and zero-norm backend failures.
+    static func resolveComputeUnits(_ requested: MLComputeUnits) -> MLComputeUnits {
+        if requested != .cpuOnly && PianoCameraTrust.isPianoHardwarePresent() {
+            return .cpuOnly
+        }
+        return requested
+    }
+
+    static func compileModelIfNeeded(at url: URL) throws -> URL {
+        if url.pathExtension == "mlpackage" || url.pathExtension == "mlmodel" {
+            return try MLModel.compileModel(at: url)
+        }
+        return url
+    }
+
     static func loadModel(at url: URL, computeUnits: MLComputeUnits) throws -> MLModel {
+        let effectiveUnits = resolveComputeUnits(computeUnits)
+        if effectiveUnits != computeUnits {
+            logger.notice("Piano hardware detected; loading CoreML model \(url.lastPathComponent, privacy: .public) with .cpuOnly.")
+        }
+        return try loadModelWithCPUFallback(at: url, preferredComputeUnits: effectiveUnits).model
+    }
+
+    static func loadModelWithCPUFallback(
+        at url: URL,
+        preferredComputeUnits: MLComputeUnits
+    ) throws -> (model: MLModel, compiledURL: URL, activeComputeUnits: MLComputeUnits) {
+        let effectiveUnits = resolveComputeUnits(preferredComputeUnits)
+        let compiledURL = try compileModelIfNeeded(at: url)
+
+        if effectiveUnits != preferredComputeUnits {
+            logger.notice("Piano hardware detected; loading CoreML model \(url.lastPathComponent, privacy: .public) with .cpuOnly.")
+        }
+
         let config = MLModelConfiguration()
-        config.computeUnits = computeUnits
-        if let preferredMetalDevice = HostPlatform.preferredCoreMLMetalDevice() {
+        config.computeUnits = effectiveUnits
+        if effectiveUnits != .cpuOnly, let preferredMetalDevice = HostPlatform.preferredCoreMLMetalDevice() {
             config.preferredMetalDevice = preferredMetalDevice
         }
-        let finalURL: URL
-        if url.pathExtension == "mlpackage" || url.pathExtension == "mlmodel" {
-            finalURL = try MLModel.compileModel(at: url)
-        } else {
-            finalURL = url
+        do {
+            let loaded = try MLModel(contentsOf: compiledURL, configuration: config)
+            return (loaded, compiledURL, effectiveUnits)
+        } catch {
+            guard effectiveUnits != .cpuOnly else {
+                logger.error("CoreML .cpuOnly load failed for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                throw error
+            }
+            logger.warning("CoreML load failed (units=\(effectiveUnits.rawValue, privacy: .public)) for \(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public); retrying with .cpuOnly.")
+            let cpuConfig = MLModelConfiguration()
+            cpuConfig.computeUnits = .cpuOnly
+            let cpuModel = try MLModel(contentsOf: compiledURL, configuration: cpuConfig)
+            return (cpuModel, compiledURL, .cpuOnly)
         }
-        return try MLModel(contentsOf: finalURL, configuration: config)
     }
 
     init(
         model: MLModel,
         inputFeatureName: String,
-        inputSideLength: Int
+        inputSideLength: Int,
+        modelURL: URL? = nil,
+        activeComputeUnits: MLComputeUnits = .all
     ) throws {
-        self.model = model
-        self.inputSideLength = inputSideLength
+        self.modelURL = modelURL
         self.inputFeatureName = inputFeatureName
+        self.inputSideLength = inputSideLength
 
         let inputDesc = model.modelDescription.inputDescriptionsByName[inputFeatureName]
         let dataType = inputDesc?.multiArrayConstraint?.dataType ?? .float32
@@ -319,14 +375,49 @@ nonisolated final class GrayscaleCoreMLModelRunner: @unchecked Sendable {
         let provider = try MLDictionaryFeatureProvider(dictionary: [
             inputFeatureName: MLFeatureValue(multiArray: arr),
         ])
-        self.buffers = Mutex(InferenceBuffers(inputArray: arr, featureProvider: provider))
+        self.buffers = Mutex(InferenceBuffers(
+            model: model,
+            activeComputeUnits: activeComputeUnits,
+            inputArray: arr,
+            featureProvider: provider
+        ))
+    }
+
+    /// Switches the underlying model to `.cpuOnly` if a non-CPU backend fails or produces invalid output.
+    /// Returns `true` if a fresh `.cpuOnly` fallback model was installed and the caller should retry.
+    func switchToCPUFallbackIfPossible(reason: String) -> Bool {
+        guard let url = modelURL else { return false }
+        let needsSwitch = buffers.withLock { $0.activeComputeUnits != .cpuOnly }
+        guard needsSwitch else { return false }
+        Self.logger.warning("Switching CoreML runner \(url.lastPathComponent, privacy: .public) to .cpuOnly after backend failure: \(reason, privacy: .public)")
+        let cpuConfig = MLModelConfiguration()
+        cpuConfig.computeUnits = .cpuOnly
+        guard let cpuModel = try? MLModel(contentsOf: url, configuration: cpuConfig) else {
+            Self.logger.error("Failed to load .cpuOnly fallback model for \(url.lastPathComponent, privacy: .public).")
+            return false
+        }
+        buffers.withLock { buf in
+            buf.model = cpuModel
+            buf.activeComputeUnits = .cpuOnly
+        }
+        return true
     }
 
     func predict(grayscalePixels: [UInt8]) throws -> MLFeatureProvider {
-        try buffers.withLock { buf -> FeatureProviderBox in
-            try CoreMLMultiArrayBuffer.fillGrayscaleInputArray(buf.inputArray, pixels: grayscalePixels, sideLength: inputSideLength)
-            return FeatureProviderBox(value: try model.prediction(from: buf.featureProvider))
-        }.value
+        do {
+            return try buffers.withLock { buf -> FeatureProviderBox in
+                try CoreMLMultiArrayBuffer.fillGrayscaleInputArray(buf.inputArray, pixels: grayscalePixels, sideLength: inputSideLength)
+                return FeatureProviderBox(value: try buf.model.prediction(from: buf.featureProvider))
+            }.value
+        } catch {
+            guard switchToCPUFallbackIfPossible(reason: error.localizedDescription) else {
+                throw error
+            }
+            return try buffers.withLock { buf -> FeatureProviderBox in
+                try CoreMLMultiArrayBuffer.fillGrayscaleInputArray(buf.inputArray, pixels: grayscalePixels, sideLength: inputSideLength)
+                return FeatureProviderBox(value: try buf.model.prediction(from: buf.featureProvider))
+            }.value
+        }
     }
 
     /// Runs a throwaway zero-frame prediction to initialize backend execution plans and OS
@@ -356,14 +447,29 @@ nonisolated final class GrayscaleCoreMLModelRunner: @unchecked Sendable {
             ]))
         }
         let batchInput = MLArrayBatchProvider(array: providers)
-        return try buffers.withLock { _ -> FeatureProviderBatchBox in
-            let batchOut = try model.predictions(fromBatch: batchInput)
-            var results: [MLFeatureProvider] = []
-            results.reserveCapacity(batchOut.count)
-            for idx in 0..<batchOut.count {
-                results.append(batchOut.features(at: idx))
+        do {
+            return try buffers.withLock { buf -> FeatureProviderBatchBox in
+                let batchOut = try buf.model.predictions(fromBatch: batchInput)
+                var results: [MLFeatureProvider] = []
+                results.reserveCapacity(batchOut.count)
+                for idx in 0..<batchOut.count {
+                    results.append(batchOut.features(at: idx))
+                }
+                return FeatureProviderBatchBox(values: results)
+            }.values
+        } catch {
+            guard switchToCPUFallbackIfPossible(reason: error.localizedDescription) else {
+                throw error
             }
-            return FeatureProviderBatchBox(values: results)
-        }.values
+            return try buffers.withLock { buf -> FeatureProviderBatchBox in
+                let batchOut = try buf.model.predictions(fromBatch: batchInput)
+                var results: [MLFeatureProvider] = []
+                results.reserveCapacity(batchOut.count)
+                for idx in 0..<batchOut.count {
+                    results.append(batchOut.features(at: idx))
+                }
+                return FeatureProviderBatchBox(values: results)
+            }.values
+        }
     }
 }

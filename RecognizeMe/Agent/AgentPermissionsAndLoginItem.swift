@@ -198,7 +198,7 @@ final class AgentSystemPermissions {
     }
 
     nonisolated static func currentControlAccess() -> LockScreenControlAccess {
-        guard #available(macOS 27.3, *) else {
+        guard #available(macOS 27.3, *), let scoped = scopedAXOptions else {
             return evaluateControlAccess(
                 isMacOS27_3OrNewer: false,
                 allApplicationsTrusted: nil,
@@ -207,11 +207,11 @@ final class AgentSystemPermissions {
                 postEventAccess: nil
             )
         }
-        let all = scopedAXOptions.map { AXIsProcessTrustedWithOptions([$0.key: $0.all] as CFDictionary) }
-        let legacyTrusted = all == true || AXIsProcessTrusted()
-        let targetTrusted: Bool? = all == true ? nil : scopedAXOptions.map {
-            AXIsProcessTrustedWithOptions([$0.key: "com.apple.loginwindow"] as CFDictionary)
-        }
+        let all = AXIsProcessTrustedWithOptions([scoped.key: scoped.all] as CFDictionary)
+        let legacyTrusted = all || AXIsProcessTrusted()
+        let targetTrusted: Bool? = all ? nil : AXIsProcessTrustedWithOptions(
+            [scoped.key: "com.apple.loginwindow"] as CFDictionary
+        )
         return evaluateControlAccess(
             isMacOS27_3OrNewer: true,
             allApplicationsTrusted: all,

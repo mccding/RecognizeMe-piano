@@ -23,6 +23,7 @@
 
 import Accelerate
 import AVFoundation
+import CoreFoundation
 import CoreGraphics
 import CoreML
 import Foundation
@@ -83,6 +84,8 @@ nonisolated enum AntiSpoofCropExtractor {
 
     /// Extracts an unaligned square Rec.601 8-bit grayscale crop (`384 x 384`) strictly inside
     /// `cropRectTopLeft` (top-left pixel coordinates) with zero padding and NO landmark rotation.
+    /// When the input is already 8-bit single-channel monochrome, crops and scales directly via
+    /// Accelerate `vImageScale_Planar8` (< 0.5 ms, zero RGBX allocation or gamma drift).
     static func extractGrayscaleCrop(
         from image: CGImage,
         cropRectTopLeft: CGRect,
@@ -90,8 +93,23 @@ nonisolated enum AntiSpoofCropExtractor {
     ) -> GrayscaleFaceCrop? {
         guard targetSideLength > 0,
               cropRectTopLeft.width >= 1,
-              cropRectTopLeft.height >= 1,
-              let cropped = image.cropping(to: cropRectTopLeft) else {
+              cropRectTopLeft.height >= 1 else {
+            return nil
+        }
+
+        if let directGray = extractMonochromeCropVImage(
+            from: image,
+            cropRectTopLeft: cropRectTopLeft,
+            targetSideLength: targetSideLength
+        ) {
+            return GrayscaleFaceCrop(
+                sideLength: targetSideLength,
+                pixels: directGray,
+                usedFivePointAlignment: false
+            )
+        }
+
+        guard let cropped = image.cropping(to: cropRectTopLeft) else {
             return nil
         }
 
@@ -135,6 +153,66 @@ nonisolated enum AntiSpoofCropExtractor {
             pixels: gray,
             usedFivePointAlignment: false
         )
+    }
+
+    /// Direct zero-allocation-RGB crop + `vImageScale_Planar8` for 8-bit monochrome inputs.
+    /// Reads from the original `image` backing store using integer pixel offsets (avoiding any
+    /// `CGImage.cropping` sub-image offset ambiguity). Returns `nil` for RGB or non-8-bit inputs.
+    static func extractMonochromeCropVImage(
+        from image: CGImage,
+        cropRectTopLeft: CGRect,
+        targetSideLength: Int
+    ) -> [UInt8]? {
+        guard targetSideLength > 0,
+              image.bitsPerComponent == 8,
+              image.bitsPerPixel == 8,
+              image.alphaInfo == .none,
+              image.colorSpace?.model == .monochrome,
+              let data = image.dataProvider?.data,
+              let basePtr = CFDataGetBytePtr(data) else {
+            return nil
+        }
+
+        let imgW = image.width
+        let imgH = image.height
+        let rx = max(0, Int(cropRectTopLeft.origin.x.rounded(.down)))
+        let ry = max(0, Int(cropRectTopLeft.origin.y.rounded(.down)))
+        let rx2 = min(imgW, Int(cropRectTopLeft.maxX.rounded(.up)))
+        let ry2 = min(imgH, Int(cropRectTopLeft.maxY.rounded(.up)))
+        let cw = rx2 - rx
+        let ch = ry2 - ry
+        let srcRowBytes = image.bytesPerRow
+        let dataLength = CFDataGetLength(data)
+        guard cw >= 1, ch >= 1,
+              srcRowBytes >= imgW,
+              dataLength >= (ry + ch - 1) * srcRowBytes + rx + cw else {
+            return nil
+        }
+
+        var gray = [UInt8](repeating: 0, count: targetSideLength * targetSideLength)
+        let err: vImage_Error = gray.withUnsafeMutableBytes { dstBuf in
+            guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
+            let srcStart = basePtr.advanced(by: ry * srcRowBytes + rx)
+            var srcV = vImage_Buffer(
+                data: UnsafeMutableRawPointer(mutating: srcStart),
+                height: vImagePixelCount(ch),
+                width: vImagePixelCount(cw),
+                rowBytes: srcRowBytes
+            )
+            var dstV = vImage_Buffer(
+                data: dstPtr,
+                height: vImagePixelCount(targetSideLength),
+                width: vImagePixelCount(targetSideLength),
+                rowBytes: targetSideLength
+            )
+            return vImageScale_Planar8(
+                &srcV,
+                &dstV,
+                nil,
+                vImage_Flags(kvImageHighQualityResampling)
+            )
+        }
+        return err == kvImageNoError ? gray : nil
     }
 
     private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "AntiSpoofCropExtractor")

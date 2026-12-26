@@ -14,6 +14,8 @@
 //      a centered square crop around the face bounding box.
 //
 
+import Accelerate
+import CoreFoundation
 import CoreGraphics
 import CoreImage
 import Foundation
@@ -61,6 +63,74 @@ nonisolated final class FaceAligner: @unchecked Sendable {
 
     private static let logger = Logger(subsystem: "ryo.RecognizeMe", category: "EnrollmentPipeline")
     private static let grayColorSpace: CGColorSpace = CGColorSpaceCreateDeviceGray()
+    private static let visionDownscaleMaxLongEdge: Int = 640
+
+    private static func isEightBitMonochrome(_ image: CGImage) -> Bool {
+        image.bitsPerComponent == 8
+            && image.bitsPerPixel == 8
+            && image.alphaInfo == .none
+            && image.colorSpace?.model == .monochrome
+    }
+
+    /// Downscales 8-bit grayscale images larger than `640 px` (e.g. `1280×720 -> 640×360`,
+    /// 4x fewer pixels) via `vImageScale_Planar8` solely for Vision face/landmark detection.
+    /// Returned Vision coordinates are normalized `[0, 1]` and map 1:1 to the full-size source.
+    private static func downscaleGrayscaleForVisionIfNeeded(_ image: CGImage) -> CGImage {
+        let srcW = image.width
+        let srcH = image.height
+        let longEdge = max(srcW, srcH)
+        guard longEdge > visionDownscaleMaxLongEdge,
+              isEightBitMonochrome(image),
+              let data = image.dataProvider?.data,
+              let srcBase = CFDataGetBytePtr(data) else {
+            return image
+        }
+        let srcRowBytes = image.bytesPerRow
+        let dataLength = CFDataGetLength(data)
+        guard srcW >= 32, srcH >= 32, srcRowBytes >= srcW,
+              dataLength >= (srcH - 1) * srcRowBytes + srcW else {
+            return image
+        }
+        let scale = Double(visionDownscaleMaxLongEdge) / Double(longEdge)
+        let dstW = max(32, Int((Double(srcW) * scale).rounded()))
+        let dstH = max(32, Int((Double(srcH) * scale).rounded()))
+        var outData = Data(count: dstW * dstH)
+        let err: vImage_Error = outData.withUnsafeMutableBytes { dstBuf in
+            guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
+            var srcV = vImage_Buffer(
+                data: UnsafeMutableRawPointer(mutating: srcBase),
+                height: vImagePixelCount(srcH),
+                width: vImagePixelCount(srcW),
+                rowBytes: srcRowBytes
+            )
+            var dstV = vImage_Buffer(
+                data: dstPtr,
+                height: vImagePixelCount(dstH),
+                width: vImagePixelCount(dstW),
+                rowBytes: dstW
+            )
+            return vImageScale_Planar8(&srcV, &dstV, nil, vImage_Flags(kvImageNoFlags))
+        }
+        let colorSpace = image.colorSpace ?? grayColorSpace
+        guard err == kvImageNoError,
+              let provider = CGDataProvider(data: outData as CFData),
+              let scaled = CGImage(
+                  width: dstW,
+                  height: dstH,
+                  bitsPerComponent: 8,
+                  bitsPerPixel: 8,
+                  bytesPerRow: dstW,
+                  space: colorSpace,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                  provider: provider,
+                  decode: nil,
+                  shouldInterpolate: false,
+                  intent: .defaultIntent
+              ) else {
+            return image
+        }
+        return scaled
+    }
 
     private let ciContext: CIContext
     private let softwareCIContext: CIContext
@@ -181,8 +251,9 @@ nonisolated final class FaceAligner: @unchecked Sendable {
     /// Two-stage primary face landmark detection: locates the largest face rectangle first so
     /// 76-point landmarks run strictly on the primary subject instead of small background faces.
     func detectPrimaryFaceWithLandmarks(in image: CGImage) -> VNFaceObservation? {
-        visionRequests.withLock { reqs -> ObservationBox in
-            let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
+        let detectionImage = Self.downscaleGrayscaleForVisionIfNeeded(image)
+        return visionRequests.withLock { reqs -> ObservationBox in
+            let handler = VNImageRequestHandler(cgImage: detectionImage, orientation: .up, options: [:])
             do {
                 try handler.perform([reqs.rectRequest])
             } catch {
@@ -247,8 +318,9 @@ nonisolated final class FaceAligner: @unchecked Sendable {
         minDetectionConfidence: Double = 0.0,
         minFacePixelDimension: CGFloat = 0.0
     ) -> PrimaryFaceDetectionOutcome {
-        visionRequests.withLock { reqs -> PrimaryFaceDetectionOutcome in
-            let handler = VNImageRequestHandler(cgImage: image, orientation: .up, options: [:])
+        let detectionImage = Self.downscaleGrayscaleForVisionIfNeeded(image)
+        return visionRequests.withLock { reqs -> PrimaryFaceDetectionOutcome in
+            let handler = VNImageRequestHandler(cgImage: detectionImage, orientation: .up, options: [:])
             do {
                 try handler.perform([reqs.rectRequest])
             } catch {
@@ -461,13 +533,21 @@ nonisolated final class FaceAligner: @unchecked Sendable {
             return nil
         }
 
-        let ciImage = CIImage(cgImage: image)
+        let isRawMono = Self.isEightBitMonochrome(image)
+        let ciImage = isRawMono
+            ? CIImage(cgImage: image, options: [.colorSpace: NSNull()])
+            : CIImage(cgImage: image)
         let clamped = ciImage.clampedToExtent()
         let warped = clamped
             .transformed(by: transform)
             .cropped(to: CGRect(x: 0, y: 0, width: targetSideLength, height: targetSideLength))
 
-        return rasterizeGrayscaleUint8(ciImage: warped, sideLength: targetSideLength, usedAlignment: true)
+        return rasterizeGrayscaleUint8(
+            ciImage: warped,
+            sideLength: targetSideLength,
+            usedAlignment: true,
+            isRawMonochrome: isRawMono
+        )
     }
 
     private func renderCenteredSquareGrayscale(
@@ -492,7 +572,10 @@ nonisolated final class FaceAligner: @unchecked Sendable {
 
         guard cropRect.width >= 8, cropRect.height >= 8 else { return nil }
 
-        let ciImage = CIImage(cgImage: image)
+        let isRawMono = Self.isEightBitMonochrome(image)
+        let ciImage = (isRawMono
+            ? CIImage(cgImage: image, options: [.colorSpace: NSNull()])
+            : CIImage(cgImage: image))
             .cropped(to: cropRect)
             .transformed(by: CGAffineTransform(translationX: -cropRect.origin.x, y: -cropRect.origin.y))
         let sx = CGFloat(targetSideLength) / cropRect.width
@@ -501,15 +584,22 @@ nonisolated final class FaceAligner: @unchecked Sendable {
             .transformed(by: CGAffineTransform(scaleX: sx, y: sy))
             .cropped(to: CGRect(x: 0, y: 0, width: targetSideLength, height: targetSideLength))
 
-        return rasterizeGrayscaleUint8(ciImage: scaled, sideLength: targetSideLength, usedAlignment: false)
+        return rasterizeGrayscaleUint8(
+            ciImage: scaled,
+            sideLength: targetSideLength,
+            usedAlignment: false,
+            isRawMonochrome: isRawMono
+        )
     }
 
     private func rasterizeGrayscaleUint8(
         ciImage: CIImage,
         sideLength: Int,
-        usedAlignment: Bool
+        usedAlignment: Bool,
+        isRawMonochrome: Bool = false
     ) -> GrayscaleFaceCrop? {
         let rect = CGRect(x: 0, y: 0, width: sideLength, height: sideLength)
+        let outputColorSpace: CGColorSpace? = isRawMonochrome ? nil : Self.grayColorSpace
         // `CIContext.render(_:toBitmap:...)` writes top-down row-major uint8 grayscale directly
         // into `[UInt8]` in ONE pass, matching `createCGImage` + `CGContext.draw` without extra copies.
         // On Piano (SM8750 / Adreno Metal V2), render directly with the software CIContext (< 0.3 ms
@@ -525,7 +615,7 @@ nonisolated final class FaceAligner: @unchecked Sendable {
                 rowBytes: sideLength,
                 bounds: rect,
                 format: .L8,
-                colorSpace: Self.grayColorSpace
+                colorSpace: outputColorSpace
             )
             return true
         }
@@ -541,7 +631,7 @@ nonisolated final class FaceAligner: @unchecked Sendable {
                     rowBytes: sideLength,
                     bounds: rect,
                     format: .L8,
-                    colorSpace: Self.grayColorSpace
+                    colorSpace: outputColorSpace
                 )
                 return true
             }

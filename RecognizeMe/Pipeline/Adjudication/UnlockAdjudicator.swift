@@ -257,6 +257,11 @@ actor UnlockAdjudicator: UnlockAdjudicating {
         var framesEvaluated: Int = 0
         var lastDiscreteConfidence: UserIdentityConfidence = .unknown
         var lastMatchedUserID: UUID? = nil
+        var allowHighConfidenceTwoFrameQuorum: Bool = false
+        var perFrameMatchedUserIDs: [UUID?] = []
+        var perFrameDiscreteConfidences: [UserIdentityConfidence] = []
+        var perFrameExplicitLivenessAllPassed: Bool = true
+        var twoFrameFastQuorumSatisfied: Bool = false
         /// Ephemeral in-RAM candidate frames for potential `.certain` success donation.
         var donationFrames: [BufferedCandidateFrame] = []
         /// Ephemeral in-RAM update window for the failure -> manual-unlock confirmation path (`nil` when evolution disabled).
@@ -1134,6 +1139,16 @@ actor UnlockAdjudicator: UnlockAdjudicating {
     // MARK: - UnlockAdjudicating: Per-Frame Evaluation & Final Independent Verdict
 
     func beginAuthenticationOperation(operationID: UUID) async throws {
+        try await beginAuthenticationOperation(
+            operationID: operationID,
+            allowHighConfidenceTwoFrameQuorum: false
+        )
+    }
+
+    func beginAuthenticationOperation(
+        operationID: UUID,
+        allowHighConfidenceTwoFrameQuorum: Bool
+    ) async throws {
         guard !readOnly else { throw AdjudicatorError.readOnlyMode }
         ensureLoaded()
         let now = nowProvider()
@@ -1153,6 +1168,7 @@ actor UnlockAdjudicator: UnlockAdjudicating {
         }
 
         var op = InFlightOperation(operationID: operationID, startedAt: now)
+        op.allowHighConfidenceTwoFrameQuorum = allowHighConfidenceTwoFrameQuorum
         if evolutionPolicy.evolutionEnabled {
             // Open RAM-only update window at attempt start (`startUpdateSession` pattern):
             // buffer qualified frames first, filter per-frame, commit ONLY on authenticated confirmation.
@@ -1216,6 +1232,8 @@ actor UnlockAdjudicator: UnlockAdjudicating {
         var frameBestUserID: UUID? = nil
         var frameBestSim: Float = -Float.greatestFiniteMagnitude
         var frameBestSource: MatchedReferenceSource = .staticTemplate
+        var singleFrameCandidates: [(userID: UUID, rawSimilarity: Float)] = []
+        singleFrameCandidates.reserveCapacity(staticTemplatesByUserID.count)
 
         for userID in staticTemplatesByUserID.keys {
             let match = computeUserSimilarity(
@@ -1227,12 +1245,23 @@ actor UnlockAdjudicator: UnlockAdjudicating {
             op.perUserRawSimilarities[userID, default: []].append(match.bestSimilarity)
             op.perUserWinningSources[userID, default: []].append(match.winningSource)
             op.perUserStaticOrConfirmedSimilarities[userID, default: []].append(match.bestStaticOrConfirmedSimilarity)
+            singleFrameCandidates.append((userID: userID, rawSimilarity: match.bestSimilarity))
 
             if match.bestSimilarity > frameBestSim {
                 frameBestSim = match.bestSimilarity
                 frameBestUserID = userID
                 frameBestSource = match.winningSource
             }
+        }
+
+        let (frameMatchedID, frameDiscreteTier) = activeCalibrator.classifyDiscreteConfidence(
+            candidateRawSimilarities: singleFrameCandidates,
+            enforceMultiUserAmbiguityMargin: false
+        )
+        op.perFrameMatchedUserIDs.append(frameMatchedID)
+        op.perFrameDiscreteConfidences.append(frameDiscreteTier)
+        if !(frame.antiSpoofingFramePassed && frame.perFrameLivenessPassed == true) {
+            op.perFrameExplicitLivenessAllPassed = false
         }
 
         op.rawQualityScores.append(frame.rawQualityScore)
@@ -1337,9 +1366,33 @@ actor UnlockAdjudicator: UnlockAdjudicating {
 
         op.lastMatchedUserID = matchedID
         op.lastDiscreteConfidence = discreteTier
+
+        let baseQuorum = max(1, activeCalibrator.document.quorumFrames)
+        let twoFrameFastEligible: Bool = {
+            guard op.allowHighConfidenceTwoFrameQuorum,
+                  baseQuorum == 3,
+                  op.framesEvaluated == 2,
+                  op.antiSpoofAllFramesPassed,
+                  op.perFrameExplicitLivenessAllPassed,
+                  !op.hadMultipleFaces,
+                  let matchedID,
+                  discreteTier == .certain,
+                  op.perFrameMatchedUserIDs.count == 2,
+                  op.perFrameDiscreteConfidences.count == 2,
+                  let firstUser = op.perFrameMatchedUserIDs[0],
+                  let secondUser = op.perFrameMatchedUserIDs[1],
+                  firstUser == secondUser,
+                  firstUser == matchedID,
+                  op.perFrameDiscreteConfidences[0] == .certain,
+                  op.perFrameDiscreteConfidences[1] == .certain else {
+                return false
+            }
+            return true
+        }()
+        op.twoFrameFastQuorumSatisfied = twoFrameFastEligible
         activeOperations[frame.operationID] = op
 
-        let quorumRequired = max(1, activeCalibrator.document.quorumFrames)
+        let quorumRequired = twoFrameFastEligible ? 2 : baseQuorum
         let quorumReached = op.framesEvaluated >= quorumRequired
 
         return AdjudicationFrameResponse(
@@ -1418,7 +1471,8 @@ actor UnlockAdjudicator: UnlockAdjudicating {
         }
 
         // 3. Require quorum completion and minimum mean raw quality parity with `IdentityMatcher`.
-        let quorumRequired = max(1, activeCalibrator.document.quorumFrames)
+        let baseQuorum = max(1, activeCalibrator.document.quorumFrames)
+        let quorumRequired = (op.twoFrameFastQuorumSatisfied && baseQuorum == 3) ? 2 : baseQuorum
         let meanQuality: Float = op.rawQualityScores.isEmpty
             ? 0.0
             : (op.rawQualityScores.reduce(Float(0), +) / Float(op.rawQualityScores.count))

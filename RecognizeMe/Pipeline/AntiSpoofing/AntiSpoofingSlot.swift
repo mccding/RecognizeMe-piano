@@ -385,9 +385,14 @@ nonisolated final class AntiSpoofingEvaluator: Sendable {
     }
 
     /// Evaluates the collected multi-frame sequence using BOTH:
-    ///   1. Fail-closed neural PAD session verdict: `median(log_cosine) >= τ` (`0.5300`).
+    ///   1. Fail-closed neural PAD session verdict: `median(log_cosine) >= τ` (`0.5300`), and when
+    ///      `requireAllFramesAboveThreshold` is `true` (used for the 2-frame high-confidence fast
+    ///      quorum), every individual frame must independently satisfy `log_cosine >= τ`.
     ///   2. Co-enforced temporal identity consistency + frozen identical-frame replay rejection.
-    func evaluateVerdict(minFramesRequired: Int) -> AntiSpoofSessionVerdict {
+    func evaluateVerdict(
+        minFramesRequired: Int,
+        requireAllFramesAboveThreshold: Bool = false
+    ) -> AntiSpoofSessionVerdict {
         let snapshot = state.withLock { s in
             (
                 frames: s.frames,
@@ -538,7 +543,8 @@ nonisolated final class AntiSpoofingEvaluator: Sendable {
         }
 
         let threshold = config.scoreThreshold
-        let modelPassed = (medianLogCosine >= threshold)
+        let allFramesPassed = snapshot.logCosineScores.allSatisfy { $0 >= threshold }
+        let modelPassed = (medianLogCosine >= threshold) && (!requireAllFramesAboveThreshold || allFramesPassed)
         if !modelPassed {
             let scoresStr = snapshot.logCosineScores.map { String(format: "%.4f", $0) }.joined(separator: ",")
             let rawStr = snapshot.rawScores.map { String(format: "%.3f", $0) }.joined(separator: ",")

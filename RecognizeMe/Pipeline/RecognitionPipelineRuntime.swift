@@ -232,7 +232,8 @@ nonisolated final class RecognitionPipelineRuntime: Sendable {
         minFaceSpanRatio: Double = 0.0,
         minDetectionConfidence: Double = FaceProximityGeometry.defaultMinDetectionConfidence,
         maxQuorumInterFrameGapSeconds: TimeInterval = 1.5,
-        enableApproachSettleFrame: Bool = false
+        enableApproachSettleFrame: Bool = false,
+        allowHighConfidenceTwoFrameQuorum: Bool = false
     ) throws -> AuthenticationSession {
         let provider = try resolveProvider()
         let resolvedEvaluator: AntiSpoofingEvaluator
@@ -253,7 +254,8 @@ nonisolated final class RecognitionPipelineRuntime: Sendable {
             minFaceSpanRatio: minFaceSpanRatio,
             minDetectionConfidence: minDetectionConfidence,
             maxQuorumInterFrameGapSeconds: maxQuorumInterFrameGapSeconds,
-            enableApproachSettleFrame: enableApproachSettleFrame
+            enableApproachSettleFrame: enableApproachSettleFrame,
+            allowHighConfidenceTwoFrameQuorum: allowHighConfidenceTwoFrameQuorum
         )
     }
 

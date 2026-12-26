@@ -461,6 +461,14 @@ nonisolated protocol UnlockAdjudicating: Sendable {
     /// when template evolution is enabled).
     func beginAuthenticationOperation(operationID: UUID) async throws
 
+    /// Optional overload allowing callers on hardware-verified fast profiles (e.g. Piano) to opt into
+    /// a symmetric 2-frame high-confidence quorum when both frames are `.certain` for the same user
+    /// and individually pass neural PAD (`log_cosine >= τ`). Defaults to the strict 3-frame quorum.
+    func beginAuthenticationOperation(
+        operationID: UUID,
+        allowHighConfidenceTwoFrameQuorum: Bool
+    ) async throws
+
     /// Submits one probe frame (`embedding` + `rawQualityScore`) and receives ONLY a discrete
     /// `UserIdentityConfidence` tier + `rawQualityScore` (ZERO calibrated float probability!).
     func submitProbeFrame(_ frame: AdjudicationProbeFrame) async throws -> AdjudicationFrameResponse
@@ -525,6 +533,13 @@ nonisolated protocol UnlockAdjudicating: Sendable {
 nonisolated extension UnlockAdjudicating {
     func recordVerdictDisagreement() async {}
     func beginLockSession(sessionID: UUID) async {}
+    func beginAuthenticationOperation(
+        operationID: UUID,
+        allowHighConfidenceTwoFrameQuorum: Bool
+    ) async throws {
+        _ = allowHighConfidenceTwoFrameQuorum
+        try await beginAuthenticationOperation(operationID: operationID)
+    }
     func invalidateActiveUpdateWindow(operationID: UUID, reason: String) async {}
     func confirmPendingUpdateWindow() async -> ConfirmationCommitOutcome { .noPendingWindow }
     func discardPendingConfirmationWindow(reason: String) async {}

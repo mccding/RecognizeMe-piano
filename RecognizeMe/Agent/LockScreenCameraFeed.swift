@@ -15,6 +15,7 @@
 //    - Turns off the camera hardware LED immediately on `stop()`.
 //
 
+import Accelerate
 import AVFoundation
 import CoreGraphics
 import CoreImage
@@ -103,6 +104,13 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
     /// Minimum drain interval between `stopRunning()` and a subsequent `startRunning()` to
     /// prevent `PianoCamera.cpp` from tripping `gHardwareUnsafe` on rapid stop/start cycling.
     private static let minStopToStartDrainSeconds: CFTimeInterval = 0.250
+    /// Exact Rec.601 VideoRange (`[16..235]`) -> FullRange (`[0..255]`) luminance lookup table.
+    static let videoRangeToFullRangeLUT: [UInt8] = (0..<256).map { raw in
+        let scaled = ((Double(raw) - 16.0) * 255.0 / 219.0).rounded()
+        return UInt8(max(0.0, min(255.0, scaled)))
+    }
+    private static let grayColorSpace: CGColorSpace =
+        CGColorSpace(name: CGColorSpace.genericGrayGamma2_2) ?? CGColorSpaceCreateDeviceGray()
 
     private let ciContext = CIContext(options: [
         .useSoftwareRenderer: false,
@@ -508,6 +516,25 @@ extension LockScreenCameraFeed: AVCaptureVideoDataOutputSampleBufferDelegate {
             return
         }
 
+        // Fast path on Piano (`preferSoftwareRasterizer`): extract NV12 Plane 0 (Rec.601 Y luma)
+        // directly via Accelerate vImage NEON SIMD (~2-4 ms vs ~150-200 ms software CIContext RGB).
+        if preferSoftwareRasterizer,
+           let fastGray = Self.rasterizeGrayscaleVImage(
+               from: pixelBuffer,
+               maxLongEdge: maxRasterizedLongEdge
+           ) {
+            callback(LockScreenCameraFrame(
+                image: fastGray,
+                pixelBuffer: pixelBuffer,
+                timestamp: now,
+                frameIndex: action.frameIndex,
+                cameraSource: identity.source,
+                cameraIdentity: identity,
+                mediaTimestamp: mediaNow
+            ))
+            return
+        }
+
         // Match `FaceCropExtractor` orientation (`.upMirrored`) so pose geometry & symmetry match enrollment 1:1.
         let oriented = CIImage(cvPixelBuffer: pixelBuffer).oriented(.upMirrored)
         let rawExtent = oriented.extent
@@ -559,6 +586,126 @@ extension LockScreenCameraFeed: AVCaptureVideoDataOutputSampleBufferDelegate {
             cameraIdentity: identity,
             mediaTimestamp: mediaNow
         ))
+    }
+
+    /// Extracts, downscales (optional), horizontally mirrors (`.upMirrored`), and range-expands
+    /// NV12 (`420v`/`420f`) Plane 0 into an 8-bit grayscale `CGImage` via Accelerate `vImage`.
+    /// Returns `nil` for unsupported pixel formats so callers fall back to `CIContext`.
+    static func rasterizeGrayscaleVImage(
+        from pixelBuffer: CVPixelBuffer,
+        maxLongEdge: CGFloat?
+    ) -> CGImage? {
+        let format = CVPixelBufferGetPixelFormatType(pixelBuffer)
+        let isVideoRange = (format == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)
+        let isFullRange = (format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange)
+        guard isVideoRange || isFullRange else { return nil }
+        guard CVPixelBufferGetPlaneCount(pixelBuffer) >= 1 else { return nil }
+        guard CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+
+        guard let srcBase = CVPixelBufferGetBaseAddressOfPlane(pixelBuffer, 0) else { return nil }
+        let srcW = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+        let srcH = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+        let srcRowBytes = CVPixelBufferGetBytesPerRowOfPlane(pixelBuffer, 0)
+        guard srcW >= 32, srcH >= 32, srcRowBytes >= srcW else { return nil }
+
+        let dstW: Int
+        let dstH: Int
+        if let maxEdge = maxLongEdge, Double(max(srcW, srcH)) > Double(maxEdge) {
+            let scale = Double(maxEdge) / Double(max(srcW, srcH))
+            dstW = max(32, Int((Double(srcW) * scale).rounded()))
+            dstH = max(32, Int((Double(srcH) * scale).rounded()))
+        } else {
+            dstW = srcW
+            dstH = srcH
+        }
+
+        let byteCount = dstW * dstH
+        var finalData = Data(count: byteCount)
+
+        let vImageErr: vImage_Error = finalData.withUnsafeMutableBytes { finalBuf in
+            guard let finalPtr = finalBuf.baseAddress else { return kvImageNullPointerArgument }
+            var srcV = vImage_Buffer(
+                data: srcBase,
+                height: vImagePixelCount(srcH),
+                width: vImagePixelCount(srcW),
+                rowBytes: srcRowBytes
+            )
+            var dstV = vImage_Buffer(
+                data: finalPtr,
+                height: vImagePixelCount(dstH),
+                width: vImagePixelCount(dstW),
+                rowBytes: dstW
+            )
+
+            if dstW == srcW && dstH == srcH {
+                let err = vImageHorizontalReflect_Planar8(&srcV, &dstV, vImage_Flags(kvImageNoFlags))
+                guard err == kvImageNoError else { return err }
+            } else {
+                var scaledData = Data(count: byteCount)
+                let scaleReflectErr: vImage_Error = scaledData.withUnsafeMutableBytes { tmpBuf in
+                    guard let tmpPtr = tmpBuf.baseAddress else { return kvImageNullPointerArgument }
+                    var tmpV = vImage_Buffer(
+                        data: tmpPtr,
+                        height: vImagePixelCount(dstH),
+                        width: vImagePixelCount(dstW),
+                        rowBytes: dstW
+                    )
+                    let sErr = vImageScale_Planar8(
+                        &srcV,
+                        &tmpV,
+                        nil,
+                        vImage_Flags(kvImageHighQualityResampling)
+                    )
+                    guard sErr == kvImageNoError else { return sErr }
+                    return vImageHorizontalReflect_Planar8(&tmpV, &dstV, vImage_Flags(kvImageNoFlags))
+                }
+                guard scaleReflectErr == kvImageNoError else { return scaleReflectErr }
+            }
+
+            if isVideoRange {
+                return Self.videoRangeToFullRangeLUT.withUnsafeBufferPointer { lutBuf in
+                    guard let lutPtr = lutBuf.baseAddress else { return kvImageNullPointerArgument }
+                    var lutSrc = vImage_Buffer(
+                        data: finalPtr,
+                        height: vImagePixelCount(dstH),
+                        width: vImagePixelCount(dstW),
+                        rowBytes: dstW
+                    )
+                    var lutDst = vImage_Buffer(
+                        data: finalPtr,
+                        height: vImagePixelCount(dstH),
+                        width: vImagePixelCount(dstW),
+                        rowBytes: dstW
+                    )
+                    return vImageTableLookUp_Planar8(
+                        &lutSrc,
+                        &lutDst,
+                        lutPtr,
+                        vImage_Flags(kvImageNoFlags)
+                    )
+                }
+            }
+            return kvImageNoError
+        }
+
+        guard vImageErr == kvImageNoError,
+              let provider = CGDataProvider(data: finalData as CFData) else {
+            return nil
+        }
+        return CGImage(
+            width: dstW,
+            height: dstH,
+            bitsPerComponent: 8,
+            bitsPerPixel: 8,
+            bytesPerRow: dstW,
+            space: Self.grayColorSpace,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+            provider: provider,
+            decode: nil,
+            shouldInterpolate: false,
+            intent: .defaultIntent
+        )
     }
 
     /// Fast strided Y-plane mean luminance sampler (`0...255`) for non-ALS fallback lighting checks.

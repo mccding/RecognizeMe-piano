@@ -369,6 +369,12 @@ final class LockScreenUnlockAgent {
         self.cameraFeed = cameraFeed
         self.hidInputReader = hidInputReader
         self.ambientLightSensor = ambientLightSensor
+        // PianoSensors emits coarse integer lux only (no CIE chromaticity / CCT), so 1-lux
+        // quantization jitter in dim light repeatedly triggers false `als_presence_sit_down_wake`.
+        // Force `.interactionOnly` on Piano when no explicit sensor mock is injected.
+        if ambientLightSensor == nil && PianoCameraTrust.isPianoHardwarePresent() {
+            self.configuration.enableALSPresenceSensing = false
+        }
         self.systemEdgeLightProvider = systemEdgeLightProvider
         self.confirmResetPassword = confirmResetPassword
         self.authenticationSessionFactory = authenticationSessionFactory
@@ -2301,6 +2307,7 @@ final class LockScreenUnlockAgent {
         let runtime = pipelineRuntime
         let customSessionFactory = authenticationSessionFactory
         let configuredMinFaceSpanRatio = currentSettings.unlockDistance.minFaceSpanRatio
+        let allowTwoFrameFastQuorum = PianoCameraTrust.isPianoHardwarePresent()
         let session: any LockScreenAuthenticationSessionRunning
         do {
             session = try await Task.detached(priority: .userInitiated) {
@@ -2311,7 +2318,8 @@ final class LockScreenUnlockAgent {
                     minFaceSpanRatio: configuredMinFaceSpanRatio,
                     minDetectionConfidence: FaceProximityGeometry.defaultMinDetectionConfidence,
                     maxQuorumInterFrameGapSeconds: 1.5,
-                    enableApproachSettleFrame: true
+                    enableApproachSettleFrame: true,
+                    allowHighConfidenceTwoFrameQuorum: allowTwoFrameFastQuorum
                 )
             }.value
         } catch {

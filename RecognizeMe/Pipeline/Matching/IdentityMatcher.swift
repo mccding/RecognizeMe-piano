@@ -84,6 +84,7 @@ nonisolated final class IdentityMatcher: Sendable {
     private let maxQuorumInterFrameGapSeconds: TimeInterval
     private let enableApproachSettleFrame: Bool
     private let approachAbsenceSettleThresholdSeconds: TimeInterval
+    private let allowHighConfidenceTwoFrameQuorum: Bool
 
     private let state: Mutex<MatchState>
 
@@ -98,7 +99,8 @@ nonisolated final class IdentityMatcher: Sendable {
         minDetectionConfidence: Double = 0.0,
         maxQuorumInterFrameGapSeconds: TimeInterval = 1.5,
         enableApproachSettleFrame: Bool = false,
-        approachAbsenceSettleThresholdSeconds: TimeInterval = 0.8
+        approachAbsenceSettleThresholdSeconds: TimeInterval = 0.8,
+        allowHighConfidenceTwoFrameQuorum: Bool = false
     ) {
         self.provider = provider
         self.adjudicator = adjudicator
@@ -109,6 +111,7 @@ nonisolated final class IdentityMatcher: Sendable {
         self.maxQuorumInterFrameGapSeconds = max(0.0, maxQuorumInterFrameGapSeconds)
         self.enableApproachSettleFrame = enableApproachSettleFrame
         self.approachAbsenceSettleThresholdSeconds = max(0.0, approachAbsenceSettleThresholdSeconds)
+        self.allowHighConfidenceTwoFrameQuorum = allowHighConfidenceTwoFrameQuorum
         let cleanSpan = (minFaceSpanRatio.isFinite && minFaceSpanRatio > 0.0) ? minFaceSpanRatio : 0.0
         let cleanConf = (minDetectionConfidence.isFinite && minDetectionConfidence > 0.0) ? minDetectionConfidence : 0.0
         self.state = Mutex<MatchState>(
@@ -198,7 +201,10 @@ nonisolated final class IdentityMatcher: Sendable {
         state.withLock { Self.resetOperationState(&$0, activeOperationID: operationID) }
         antiSpoofingEvaluator.reset()
         do {
-            try await adjudicator.beginAuthenticationOperation(operationID: operationID)
+            try await adjudicator.beginAuthenticationOperation(
+                operationID: operationID,
+                allowHighConfidenceTwoFrameQuorum: allowHighConfidenceTwoFrameQuorum
+            )
         } catch {
             state.withLock { s in
                 if s.activeOperationID == operationID {
@@ -525,7 +531,8 @@ nonisolated final class IdentityMatcher: Sendable {
             : (snapshot.qualities.reduce(Float(0), +) / Float(snapshot.qualities.count))
 
         let spoofVerdict = antiSpoofingEvaluator.evaluateVerdict(
-            minFramesRequired: response.quorumFramesRequired
+            minFramesRequired: response.quorumFramesRequired,
+            requireAllFramesAboveThreshold: allowHighConfidenceTwoFrameQuorum && response.quorumFramesRequired == 2
         )
 
         // If the operation was cancelled concurrently while computing the verdict, abort cleanly.

@@ -82,7 +82,8 @@ nonisolated final class AuthenticationSession: Sendable {
         minFaceSpanRatio: Double = 0.0,
         minDetectionConfidence: Double = 0.0,
         maxQuorumInterFrameGapSeconds: TimeInterval = 1.5,
-        enableApproachSettleFrame: Bool = false
+        enableApproachSettleFrame: Bool = false,
+        allowHighConfidenceTwoFrameQuorum: Bool = false
     ) {
         self.adjudicator = adjudicator
         self.matcher = IdentityMatcher(
@@ -94,7 +95,8 @@ nonisolated final class AuthenticationSession: Sendable {
             minFaceSpanRatio: minFaceSpanRatio,
             minDetectionConfidence: minDetectionConfidence,
             maxQuorumInterFrameGapSeconds: maxQuorumInterFrameGapSeconds,
-            enableApproachSettleFrame: enableApproachSettleFrame
+            enableApproachSettleFrame: enableApproachSettleFrame,
+            allowHighConfidenceTwoFrameQuorum: allowHighConfidenceTwoFrameQuorum
         )
     }
 

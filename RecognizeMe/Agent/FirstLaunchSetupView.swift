@@ -839,7 +839,10 @@ private struct NativePasscodePromptView: View {
 
             case .verified, .verificationUnavailable:
                 do {
-                    try await agent.saveEscrowedPasscode(draft)
+                    try await agent.saveEscrowedPasscode(
+                        draft,
+                        verifiedByOpenDirectory: (verification == .verified)
+                    )
                     passcodeDraft = ""
                     passcodeConfirmDraft = ""
                     requiresUnverifiedConfirmation = false

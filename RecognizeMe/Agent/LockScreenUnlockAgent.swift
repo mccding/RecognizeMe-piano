@@ -345,7 +345,7 @@ final class LockScreenUnlockAgent {
         externalCameraApprovalStore: ExternalCameraApprovalStore = ExternalCameraApprovalStore(),
         permissions: AgentSystemPermissions? = nil,
         passwordInjector: LockScreenPasswordInjector = LockScreenPasswordInjector.makeDefault(),
-        cameraFeed: any LockScreenCameraFeeding = LockScreenCameraFeed(),
+        cameraFeed: any LockScreenCameraFeeding = LockScreenCameraFeed.makeDefault(),
         hidInputReader: any LockScreenHIDInputReading = SystemLockScreenHIDInputReader(),
         ambientLightSensor: (any AmbientLightSensorProviding)? = nil,
         systemEdgeLightProvider: any SystemEdgeLightActiveProviding = AVFoundationSystemEdgeLightActiveProvider(),
@@ -966,7 +966,7 @@ final class LockScreenUnlockAgent {
 
     // MARK: - Escrow Secret & Lockout Actions (Called Strictly from Minimal Status UI)
 
-    func saveEscrowedPasscode(_ rawPasscode: String) async throws {
+    func saveEscrowedPasscode(_ rawPasscode: String, verifiedByOpenDirectory: Bool = false) async throws {
         var bytes = Data(rawPasscode.utf8)
         defer { RecognizeMeSecureMemory.zeroOut(&bytes) }
         guard !bytes.isEmpty else {
@@ -974,13 +974,23 @@ final class LockScreenUnlockAgent {
         }
         try await pipelineRuntime.adjudicator.storeEscrowedSecret(bytes)
         escrowReadError = nil
-        // User just authenticated with their macOS login password via OpenDirectory, so reset any
-        // prior failure/reauth lockout and stamp a fresh manual-auth watermark for immediate first unlock.
-        guard await pipelineRuntime.adjudicator.resetLockoutAfterPasscodeAuth() else {
-            await refreshReadinessState(forcePublish: true, retryUnavailable: true)
-            throw AdjudicatorError.lockoutStateUnavailable
+        if verifiedByOpenDirectory {
+            // User just authenticated with their macOS login password via OpenDirectory, so reset any
+            // prior failure/reauth lockout and stamp a fresh manual-auth watermark for immediate first unlock.
+            guard await pipelineRuntime.adjudicator.resetLockoutAfterPasscodeAuth() else {
+                await refreshReadinessState(forcePublish: true, retryUnavailable: true)
+                throw AdjudicatorError.lockoutStateUnavailable
+            }
+            recordEvent(event: "escrow_secret_updated", detail: "keychain_stored_activated")
+        } else {
+            // Unverified escrow write (e.g., OpenDirectory verification unavailable): never clear
+            // hard lockouts (.spoofSuspected / .consecutiveFailures); only record a manual watermark.
+            guard await pipelineRuntime.adjudicator.recordManualAuthWatermark() else {
+                await refreshReadinessState(forcePublish: true, retryUnavailable: true)
+                throw AdjudicatorError.lockoutStateUnavailable
+            }
+            recordEvent(event: "escrow_secret_updated", detail: "keychain_stored_unverified_watermark")
         }
-        recordEvent(event: "escrow_secret_updated", detail: "keychain_stored_activated")
         await refreshReadinessState(forcePublish: true, retryUnavailable: true)
     }
 

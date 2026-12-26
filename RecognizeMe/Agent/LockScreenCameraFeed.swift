@@ -90,6 +90,12 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
     private let minWarmupDurationSeconds: TimeInterval
     /// Hard upper bound for waiting on `isAdjustingExposure` / `isAdjustingWhiteBalance` convergence.
     private let maxExposureSettleDurationSeconds: TimeInterval
+    /// Optional cap on the rasterized `CGImage` long edge (e.g. `1280` on Piano to halve NV12->RGBA work
+    /// while preserving `face >= 245 px` / `2x >= 490 px > 384 px` for neural PAD).
+    private let maxRasterizedLongEdge: CGFloat?
+    /// When `true`, rasterize directly via `softwareCIContext` to avoid GPU->CPU readback latency
+    /// and hardware Metal NV12 artifacts on non-Apple GPUs (e.g. Adreno Metal V2).
+    private let preferSoftwareRasterizer: Bool
 
     private let sessionQueue = DispatchQueue(label: "ryo.RecognizeMe.lockCamera.session", qos: .userInitiated)
     private let videoQueue = DispatchQueue(label: "ryo.RecognizeMe.lockCamera.video", qos: .userInitiated)
@@ -145,13 +151,36 @@ nonisolated final class LockScreenCameraFeed: NSObject, LockScreenCameraFeeding,
         minFrameIntervalSeconds: TimeInterval = 0.10,
         warmupFramesToSkip: Int = 2,
         minWarmupDurationSeconds: TimeInterval = 0.75,
-        maxExposureSettleDurationSeconds: TimeInterval = HostPlatform.current.cameraExposureSettleCapSeconds
+        maxExposureSettleDurationSeconds: TimeInterval = HostPlatform.current.cameraExposureSettleCapSeconds,
+        maxRasterizedLongEdge: CGFloat? = nil,
+        preferSoftwareRasterizer: Bool = false
     ) {
         self.minFrameIntervalSeconds = max(0.03, minFrameIntervalSeconds)
         self.warmupFramesToSkip = max(0, warmupFramesToSkip)
         self.minWarmupDurationSeconds = max(0.0, minWarmupDurationSeconds)
         self.maxExposureSettleDurationSeconds = max(self.minWarmupDurationSeconds, maxExposureSettleDurationSeconds)
+        self.maxRasterizedLongEdge = maxRasterizedLongEdge.flatMap { $0.isFinite && $0 >= 64.0 ? $0 : nil }
+        self.preferSoftwareRasterizer = preferSoftwareRasterizer
         super.init()
+    }
+
+    /// Creates the default lock-screen camera feed tuned for the active hardware.
+    /// On Piano (SM8750 / Spectra TFE 980 / Adreno Metal V2), uses a shorter warm-up window,
+    /// `1280×720` rasterization cap, and direct software `CIContext` rendering while preserving
+    /// `minStopToStartDrainSeconds = 0.250` for hardware safety.
+    static func makeDefault() -> LockScreenCameraFeed {
+        if PianoCameraTrust.isPianoHardwarePresent() {
+            Self.logger.notice("Piano hardware detected; LockScreenCameraFeed using fast profile (1280px, software CIContext, drain=250ms).")
+            return LockScreenCameraFeed(
+                minFrameIntervalSeconds: 0.033,
+                warmupFramesToSkip: 1,
+                minWarmupDurationSeconds: 0.15,
+                maxExposureSettleDurationSeconds: 0.30,
+                maxRasterizedLongEdge: 1280.0,
+                preferSoftwareRasterizer: true
+            )
+        }
+        return LockScreenCameraFeed()
     }
 
     deinit {
@@ -481,17 +510,40 @@ extension LockScreenCameraFeed: AVCaptureVideoDataOutputSampleBufferDelegate {
 
         // Match `FaceCropExtractor` orientation (`.upMirrored`) so pose geometry & symmetry match enrollment 1:1.
         let oriented = CIImage(cvPixelBuffer: pixelBuffer).oriented(.upMirrored)
-        let extent = oriented.extent
-        guard extent.width >= 32, extent.height >= 32 else {
+        let rawExtent = oriented.extent
+        guard rawExtent.width >= 32, rawExtent.height >= 32 else {
             setConsumerBusy(false)
             return
         }
+        let imageToRasterize: CIImage
+        let extent: CGRect
+        if let maxEdge = maxRasterizedLongEdge, max(rawExtent.width, rawExtent.height) > maxEdge {
+            let scale = maxEdge / max(rawExtent.width, rawExtent.height)
+            let targetW = max(32.0, (rawExtent.width * scale).rounded())
+            let targetH = max(32.0, (rawExtent.height * scale).rounded())
+            let sx = targetW / rawExtent.width
+            let sy = targetH / rawExtent.height
+            let originNormalized = rawExtent.origin == .zero
+                ? oriented
+                : oriented.transformed(by: CGAffineTransform(translationX: -rawExtent.origin.x, y: -rawExtent.origin.y))
+            let scaled = originNormalized.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
+            let normalizedOrigin = scaled.extent.origin
+            imageToRasterize = normalizedOrigin == .zero
+                ? scaled
+                : scaled.transformed(by: CGAffineTransform(translationX: -normalizedOrigin.x, y: -normalizedOrigin.y))
+            extent = CGRect(origin: .zero, size: CGSize(width: targetW, height: targetH))
+        } else {
+            imageToRasterize = oriented
+            extent = rawExtent
+        }
         let rasterizedImage: CGImage?
-        if let gpuImage = ciContext.createCGImage(oriented, from: extent) {
+        if preferSoftwareRasterizer {
+            rasterizedImage = softwareCIContext.createCGImage(imageToRasterize, from: extent)
+        } else if let gpuImage = ciContext.createCGImage(imageToRasterize, from: extent) {
             rasterizedImage = gpuImage
         } else {
             Self.logger.warning("Hardware CIContext createCGImage failed; falling back to software CIContext.")
-            rasterizedImage = softwareCIContext.createCGImage(oriented, from: extent)
+            rasterizedImage = softwareCIContext.createCGImage(imageToRasterize, from: extent)
         }
         guard let cgImage = rasterizedImage else {
             setConsumerBusy(false)

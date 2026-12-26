@@ -12,6 +12,7 @@
 import AppKit
 import ApplicationServices
 import AVFoundation
+import Darwin
 import Foundation
 import LocalAuthentication
 import Observation
@@ -221,7 +222,26 @@ final class AgentSystemPermissions {
         )
     }
 
+    /// Detects a pre-seeded external Aqua `LaunchAgent` plist (regular non-symlink file) so the
+    /// agent avoids registering a duplicate `SMAppService.mainApp` background item or triggering
+    /// the macOS "Background Item Added" notification banner.
+    nonisolated static func hasExternalLaunchAgentPlist() -> Bool {
+        let labelPlist = "ryo.RecognizeMe.agent.plist"
+        let homePath = (NSHomeDirectory() as NSString).appendingPathComponent("Library/LaunchAgents/\(labelPlist)")
+        let systemPath = "/Library/LaunchAgents/\(labelPlist)"
+        for path in [homePath, systemPath] {
+            var st = stat()
+            if lstat(path, &st) == 0 && (st.st_mode & S_IFMT) == S_IFREG {
+                return true
+            }
+        }
+        return false
+    }
+
     nonisolated static func currentLoginItemState() -> AgentLoginItemState {
+        if hasExternalLaunchAgentPlist() {
+            return .enabled
+        }
         switch SMAppService.mainApp.status {
         case .enabled: return .enabled
         case .requiresApproval: return .requiresApproval
@@ -291,6 +311,15 @@ final class AgentSystemPermissions {
     @discardableResult
     func setLoginItemEnabled(_ enabled: Bool) -> Bool {
         defer { refresh() }
+        if enabled && Self.hasExternalLaunchAgentPlist() {
+            return true
+        }
+        if !enabled {
+            let status = SMAppService.mainApp.status
+            if status == .notRegistered || status == .notFound {
+                return true
+            }
+        }
         do {
             if enabled {
                 try SMAppService.mainApp.register()

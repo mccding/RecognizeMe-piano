@@ -18,6 +18,7 @@ import CoreGraphics
 import CoreImage
 import Foundation
 import os
+import QuartzCore
 import Synchronization
 import Vision
 
@@ -65,6 +66,7 @@ nonisolated final class FaceAligner: @unchecked Sendable {
     private let softwareCIContext: CIContext
     private let prefersSoftwareRenderer: Bool
     private let visionRequests = Mutex<VisionRequests>(VisionRequests())
+    private let didPrewarmVision = Mutex<Bool>(false)
 
     init() {
         self.prefersSoftwareRenderer = PianoCameraTrust.isPianoHardwarePresent()
@@ -79,6 +81,59 @@ nonisolated final class FaceAligner: @unchecked Sendable {
         if self.prefersSoftwareRenderer {
             Self.logger.notice("Piano hardware detected; FaceAligner using software CIContext for .L8 grayscale rendering.")
         }
+    }
+
+    /// Idempotently prewarms the Vision face-detection/landmark/quality requests and `.L8` `CIContext`
+    /// using a tiny synthetic `256×256` grayscale image so first-attempt graph compilation moves off
+    /// the lock-screen authentication critical path.
+    func prewarmVisionPipeline() {
+        let shouldRun = didPrewarmVision.withLock { alreadyRan -> Bool in
+            if alreadyRan { return false }
+            alreadyRan = true
+            return true
+        }
+        guard shouldRun else { return }
+
+        let start = CACurrentMediaTime()
+        let side = 256
+        guard let ctx = CGContext(
+            data: nil,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side,
+            space: Self.grayColorSpace,
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else {
+            return
+        }
+        ctx.setFillColor(gray: 0.45, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        guard let dummyImage = ctx.makeImage() else {
+            return
+        }
+
+        _ = renderCenteredSquareGrayscale(
+            image: dummyImage,
+            faceBoundingBoxBottomLeft: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5),
+            targetSideLength: 112
+        )
+
+        let dummyFace = VNFaceObservation(boundingBox: CGRect(x: 0.25, y: 0.25, width: 0.5, height: 0.5))
+        visionRequests.withLock { reqs in
+            let handler = VNImageRequestHandler(cgImage: dummyImage, orientation: .up, options: [:])
+            try? handler.perform([reqs.rectRequest])
+            reqs.landmarksRequest.inputFaceObservations = [dummyFace]
+            reqs.qualityRequest.inputFaceObservations = [dummyFace]
+            defer {
+                reqs.landmarksRequest.inputFaceObservations = nil
+                reqs.qualityRequest.inputFaceObservations = nil
+            }
+            try? handler.perform([reqs.landmarksRequest, reqs.qualityRequest])
+        }
+
+        let elapsedMs = (CACurrentMediaTime() - start) * 1000.0
+        Self.logger.notice("Vision pipeline prewarm completed in \(elapsedMs, format: .fixed(precision: 1), privacy: .public) ms.")
     }
 
     /// Detects landmarks on `image` (if not supplied) and returns an aligned grayscale square crop.

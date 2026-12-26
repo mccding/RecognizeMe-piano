@@ -142,7 +142,11 @@ nonisolated final class RecognitionPipelineRuntime: Sendable {
             return (loadMs, 0.0, true)
         }.value
 
-        let (fp, pad) = await (facePrintResult, antiSpoofResult)
+        async let visionPrewarm: Void = Task.detached(priority: .userInitiated) { [self] in
+            self.resolveAligner().prewarmVisionPipeline()
+        }.value
+
+        let (fp, pad, _) = await (facePrintResult, antiSpoofResult, visionPrewarm)
         return ModelPrewarmReport(
             facePrintLoadMs: fp.loadMs,
             facePrintWarmMs: fp.warmMs,

@@ -205,12 +205,17 @@ struct ClassicSeventyTwoTickRingView: View {
 
     @State private var segmentActivatedAt: [RingSegment: Date] = [:]
     @State private var waveStartAt: Date = Date()
+    @State private var isCascadeSettled: Bool = true
 
     private static let tickCount = 72
     private static let quadrantTicks = 18
 
     var body: some View {
-        let shouldAnimate = !reduceMotion && (isSavingWave || !segmentActivatedAt.isEmpty)
+        let hasPendingTimestamp = RingSegment.allCases.contains {
+            fillState.isFilled($0) && segmentActivatedAt[$0] == nil
+        }
+        let shouldAnimate = !reduceMotion
+            && (isSavingWave || (fillState.filledCount > 0 && (!isCascadeSettled || hasPendingTimestamp)))
 
         TimelineView(.animation(paused: !shouldAnimate)) { timeline in
             let now = timeline.date
@@ -234,7 +239,13 @@ struct ClassicSeventyTwoTickRingView: View {
                         if reduceMotion {
                             on = 1.0
                             glint = 0.0
-                        } else if let activatedAt = segmentActivatedAt[segment] {
+                        } else if isCascadeSettled && !isSavingWave && segmentActivatedAt[segment] != nil {
+                            on = 1.0
+                            glint = 0.0
+                        } else {
+                            // Use `now` on the very first frame before `.onChange`/`.task` records
+                            // `segmentActivatedAt[segment]`, avoiding a 1-frame all-green flash.
+                            let activatedAt = segmentActivatedAt[segment] ?? now
                             let elapsed = max(0.0, now.timeIntervalSince(activatedAt))
                             let cascadeDuration = 0.36
                             let progress = min(1.0, elapsed / cascadeDuration)
@@ -244,9 +255,6 @@ struct ClassicSeventyTwoTickRingView: View {
                             glint = isSavingWave
                                 ? 0.0
                                 : ClassicFaceIDMath.gauss((delta - 0.045) / 0.065) * (elapsed < 0.72 ? 1.0 : 0.0)
-                        } else {
-                            on = 1.0
-                            glint = 0.0
                         }
                     } else {
                         on = 0.0
@@ -296,13 +304,20 @@ struct ClassicSeventyTwoTickRingView: View {
         .opacity(isAligned ? 1.0 : 0.0)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.36), value: isAligned)
         .onAppear {
-            syncFillTimestamps(for: fillState)
             if isSavingWave {
                 waveStartAt = Date()
             }
         }
-        .onChange(of: fillState) { _, newState in
-            syncFillTimestamps(for: newState)
+        .task(id: fillState) {
+            syncFillTimestamps(for: fillState)
+            guard !reduceMotion, fillState.filledCount > 0, !isSavingWave else {
+                isCascadeSettled = true
+                return
+            }
+            isCascadeSettled = false
+            try? await Task.sleep(for: .milliseconds(780))
+            guard !Task.isCancelled else { return }
+            isCascadeSettled = true
         }
         .onChange(of: isSavingWave) { _, nowSaving in
             if nowSaving {
@@ -352,13 +367,16 @@ struct ClassicCompletionCheckmarkView: View {
     var reduceMotion: Bool = false
 
     @State private var startedAt: Date = Date()
+    @State private var isSettled: Bool = false
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { timeline in
-            let age = reduceMotion ? 2.0 : max(0.0, timeline.date.timeIntervalSince(startedAt))
-            let scale = reduceMotion ? 1.0 : (0.73 + 0.27 * ClassicFaceIDMath.pop(age, 0.0, speed: 0.92))
-            let arcProgress = reduceMotion ? 1.0 : ClassicFaceIDMath.easeOutQuart(age, 0.0, 0.68)
-            let checkProgress = reduceMotion ? 1.0 : ClassicFaceIDMath.step(age, 0.225, 0.42)
+        let isStatic = reduceMotion || isSettled
+
+        TimelineView(.animation(paused: isStatic)) { timeline in
+            let age = isStatic ? 2.0 : max(0.0, timeline.date.timeIntervalSince(startedAt))
+            let scale = isStatic ? 1.0 : (0.73 + 0.27 * ClassicFaceIDMath.pop(age, 0.0, speed: 0.92))
+            let arcProgress = isStatic ? 1.0 : ClassicFaceIDMath.easeOutQuart(age, 0.0, 0.68)
+            let checkProgress = isStatic ? 1.0 : ClassicFaceIDMath.step(age, 0.225, 0.42)
 
             Canvas(opaque: false, rendersAsynchronously: false) { context, size in
                 let center = CGPoint(x: size.width * 0.5, y: size.height * 0.5)
@@ -418,8 +436,16 @@ struct ClassicCompletionCheckmarkView: View {
             .frame(width: diameter + 18.0, height: diameter + 18.0)
             .scaleEffect(scale)
         }
-        .onAppear {
+        .task(id: reduceMotion) {
+            guard !reduceMotion else {
+                isSettled = true
+                return
+            }
             startedAt = Date()
+            isSettled = false
+            try? await Task.sleep(for: .milliseconds(1350))
+            guard !Task.isCancelled else { return }
+            isSettled = true
         }
         .accessibilityHidden(true)
     }

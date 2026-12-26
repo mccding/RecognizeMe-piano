@@ -811,10 +811,10 @@ final class RecognizeMeAppDelegate: NSObject, NSApplicationDelegate, NSWindowDel
         switch newStep {
         case .capturing:
             setupWindow?.orderOut(nil)
-        case .tutorial:
+        case .tutorial, .completed:
             isEnrollmentSheetFlowActive = false
             setupWindow?.close()
-        case .confirmingExternalCamera, .completed, .failed, .cardinalTimeout:
+        case .confirmingExternalCamera, .failed, .cardinalTimeout:
             setupWindowState.stage = .enrollment
             setupWindow?.center()
             setupWindow?.makeKeyAndOrderFront(nil)

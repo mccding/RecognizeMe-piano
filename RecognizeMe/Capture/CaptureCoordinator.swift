@@ -613,8 +613,10 @@ final class CaptureCoordinator {
             }
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
-            // 3. Enter `.saved` completion sheet: disable Escape, KEEP mouse events enabled so the
-            //    blue "Done" button is immediately clickable, and auto-dismiss after dwell if untouched.
+            // 3. Immediately stop and release PianoCamera hardware stream upon entering `.saved`,
+            //    keep mouse events enabled for the blue "Done" button, and install Return/Space/Esc
+            //    shortcuts. Remove premature 1.85 s auto-close (only keep a 30 s unattended safety net).
+            self.stopEngine(clearRetainedSamples: true)
             self.removeCancelKeyMonitor()
             self.notchController.setIgnoresMouseEvents(false)
             self.phase = .saved
@@ -622,8 +624,9 @@ final class CaptureCoordinator {
             self.showCheckmark = true
             self.currentInstruction = .enrollmentSaved
             self.soundPlayer.play(.enrollmentCompleted)
+            self.installSavedDismissKeyMonitor()
 
-            try? await Task.sleep(for: .seconds(CaptureConstants.completionDwellDurationSeconds))
+            try? await Task.sleep(for: .seconds(30.0))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
             await self.finishSavedSheetIfNeeded(runID: runID)
@@ -659,22 +662,25 @@ final class CaptureCoordinator {
             try? await Task.sleep(for: .milliseconds(420))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
+            self.stopEngine(clearRetainedSamples: true)
+            self.removeCancelKeyMonitor()
             self.notchController.setIgnoresMouseEvents(false)
             self.phase = .saved
             self.ringStage = .contracted
             self.showCheckmark = true
             self.currentInstruction = .enrollmentSaved
             self.soundPlayer.play(.enrollmentCompleted)
+            self.installSavedDismissKeyMonitor()
 
-            try? await Task.sleep(for: .seconds(CaptureConstants.completionDwellDurationSeconds))
+            try? await Task.sleep(for: .seconds(30.0))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
             await self.finishSavedSheetIfNeeded(runID: runID)
         }
     }
 
-    /// Invoked by the blue "Done" button on the `.saved` completion sheet (or by auto-dwell timeout).
-    /// Guarded against re-entrancy and races with the dwell timer.
+    /// Invoked by the blue "Done" button, Return/Space/Esc shortcuts, or 30 s unattended safety timer.
+    /// Guarded against re-entrancy and races.
     @MainActor
     func dismissCompletedSheet() {
         guard step == .capturing, phase == .saved, !isFinishingSavedSheet else { return }
@@ -688,9 +694,8 @@ final class CaptureCoordinator {
     private func finishSavedSheetIfNeeded(runID: UUID) async {
         guard activeRunID == runID, !isFinishingSavedSheet else { return }
         isFinishingSavedSheet = true
-        if !savedUsedFewerAngles {
-            stopEngine(clearRetainedSamples: true)
-        }
+        removeCancelKeyMonitor()
+        stopEngine(clearRetainedSamples: true)
         await retractAndHideNotchPanel(runID: runID)
         guard !Task.isCancelled, activeRunID == runID else { return }
         soundPlayer.unloadAll()
@@ -885,6 +890,28 @@ final class CaptureCoordinator {
             }
         }
         distributedInterruptObservers = [lockObs]
+    }
+
+    func installSavedDismissKeyMonitor() {
+        removeCancelKeyMonitor()
+        keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.step == .capturing, self.phase == .saved else {
+                return event
+            }
+            // Return (36), Keypad Enter (76), Space (49), or Escape (53).
+            if event.keyCode == 36 || event.keyCode == 76 || event.keyCode == 49 || event.keyCode == 53 {
+                self.dismissCompletedSheet()
+                return nil
+            }
+            return event
+        }
+        globalKeyDownMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.keyCode == 53 else { return }
+            Task { @MainActor [weak self] in
+                guard let self, self.step == .capturing, self.phase == .saved else { return }
+                self.dismissCompletedSheet()
+            }
+        }
     }
 
     private func removeCancelKeyMonitor() {

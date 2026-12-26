@@ -95,21 +95,23 @@ nonisolated final class FaceAligner: @unchecked Sendable {
         let dstW = max(32, Int((Double(srcW) * scale).rounded()))
         let dstH = max(32, Int((Double(srcH) * scale).rounded()))
         var outData = Data(count: dstW * dstH)
-        let err: vImage_Error = outData.withUnsafeMutableBytes { dstBuf in
-            guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
-            var srcV = vImage_Buffer(
-                data: UnsafeMutableRawPointer(mutating: srcBase),
-                height: vImagePixelCount(srcH),
-                width: vImagePixelCount(srcW),
-                rowBytes: srcRowBytes
-            )
-            var dstV = vImage_Buffer(
-                data: dstPtr,
-                height: vImagePixelCount(dstH),
-                width: vImagePixelCount(dstW),
-                rowBytes: dstW
-            )
-            return vImageScale_Planar8(&srcV, &dstV, nil, vImage_Flags(kvImageNoFlags))
+        let err: vImage_Error = withExtendedLifetime(data) {
+            outData.withUnsafeMutableBytes { dstBuf in
+                guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
+                var srcV = vImage_Buffer(
+                    data: UnsafeMutableRawPointer(mutating: srcBase),
+                    height: vImagePixelCount(srcH),
+                    width: vImagePixelCount(srcW),
+                    rowBytes: srcRowBytes
+                )
+                var dstV = vImage_Buffer(
+                    data: dstPtr,
+                    height: vImagePixelCount(dstH),
+                    width: vImagePixelCount(dstW),
+                    rowBytes: dstW
+                )
+                return vImageScale_Planar8(&srcV, &dstV, nil, vImage_Flags(kvImageNoFlags))
+            }
         }
         let colorSpace = image.colorSpace ?? grayColorSpace
         guard err == kvImageNoError,

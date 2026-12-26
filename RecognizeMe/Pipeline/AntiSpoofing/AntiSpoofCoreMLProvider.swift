@@ -190,27 +190,29 @@ nonisolated enum AntiSpoofCropExtractor {
         }
 
         var gray = [UInt8](repeating: 0, count: targetSideLength * targetSideLength)
-        let err: vImage_Error = gray.withUnsafeMutableBytes { dstBuf in
-            guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
-            let srcStart = basePtr.advanced(by: ry * srcRowBytes + rx)
-            var srcV = vImage_Buffer(
-                data: UnsafeMutableRawPointer(mutating: srcStart),
-                height: vImagePixelCount(ch),
-                width: vImagePixelCount(cw),
-                rowBytes: srcRowBytes
-            )
-            var dstV = vImage_Buffer(
-                data: dstPtr,
-                height: vImagePixelCount(targetSideLength),
-                width: vImagePixelCount(targetSideLength),
-                rowBytes: targetSideLength
-            )
-            return vImageScale_Planar8(
-                &srcV,
-                &dstV,
-                nil,
-                vImage_Flags(kvImageHighQualityResampling)
-            )
+        let err: vImage_Error = withExtendedLifetime(data) {
+            gray.withUnsafeMutableBytes { dstBuf in
+                guard let dstPtr = dstBuf.baseAddress else { return kvImageNullPointerArgument }
+                let srcStart = basePtr.advanced(by: ry * srcRowBytes + rx)
+                var srcV = vImage_Buffer(
+                    data: UnsafeMutableRawPointer(mutating: srcStart),
+                    height: vImagePixelCount(ch),
+                    width: vImagePixelCount(cw),
+                    rowBytes: srcRowBytes
+                )
+                var dstV = vImage_Buffer(
+                    data: dstPtr,
+                    height: vImagePixelCount(targetSideLength),
+                    width: vImagePixelCount(targetSideLength),
+                    rowBytes: targetSideLength
+                )
+                return vImageScale_Planar8(
+                    &srcV,
+                    &dstV,
+                    nil,
+                    vImage_Flags(kvImageHighQualityResampling)
+                )
+            }
         }
         return err == kvImageNoError ? gray : nil
     }

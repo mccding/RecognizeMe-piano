@@ -469,6 +469,10 @@ nonisolated final class IdentityMatcher: Sendable {
             )
         }
 
+        let twoFrameFastLivenessEligible: Bool? = (allowHighConfidenceTwoFrameQuorum && frameIndex == 1)
+            ? antiSpoofingEvaluator.canSatisfyTwoFrameFastVerdict()
+            : nil
+
         let probeFrame = AdjudicationProbeFrame(
             operationID: operationID,
             frameIndex: frameIndex,
@@ -482,7 +486,8 @@ nonisolated final class IdentityMatcher: Sendable {
             isExtremePose: isExtreme,
             detectedFaceCount: detectedFaceCount,
             perFrameLivenessPassed: antiSpoofStep.frameLivePassed,
-            cameraSource: cameraSource
+            cameraSource: cameraSource,
+            twoFrameFastLivenessEligible: twoFrameFastLivenessEligible
         )
 
         let response = try await adjudicator.submitProbeFrame(probeFrame)

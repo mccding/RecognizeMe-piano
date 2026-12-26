@@ -67,6 +67,10 @@ nonisolated struct AdjudicationProbeFrame: Sendable {
     /// Origin camera source (`builtIn`, `appleDisplay`, or `external`). External sources disable
     /// automatic `inferredDynamic` donations while keeping `confirmedDynamic` manual confirmation.
     let cameraSource: CameraSourceKind
+    /// Optional side-effect-free preflight from `AntiSpoofingEvaluator.canSatisfyTwoFrameFastVerdict()`
+    /// evaluated on frame 2. When `false`, the Adjudicator defers quorum completion to frame 3 so
+    /// stationary 30 fps frame pairs never fail early as `.spoofSuspected`.
+    let twoFrameFastLivenessEligible: Bool?
 
     init(
         operationID: UUID,
@@ -81,7 +85,8 @@ nonisolated struct AdjudicationProbeFrame: Sendable {
         isExtremePose: Bool = false,
         detectedFaceCount: Int = 1,
         perFrameLivenessPassed: Bool? = nil,
-        cameraSource: CameraSourceKind = .builtIn
+        cameraSource: CameraSourceKind = .builtIn,
+        twoFrameFastLivenessEligible: Bool? = nil
     ) {
         self.operationID = operationID
         self.frameIndex = frameIndex
@@ -96,6 +101,7 @@ nonisolated struct AdjudicationProbeFrame: Sendable {
         self.captureQuality = captureQuality
         self.isExtremePose = isExtremePose
         self.cameraSource = cameraSource
+        self.twoFrameFastLivenessEligible = twoFrameFastLivenessEligible
     }
 }
 

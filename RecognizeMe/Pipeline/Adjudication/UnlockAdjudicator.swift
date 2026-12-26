@@ -1368,12 +1368,17 @@ actor UnlockAdjudicator: UnlockAdjudicating {
         op.lastDiscreteConfidence = discreteTier
 
         let baseQuorum = max(1, activeCalibrator.document.quorumFrames)
+        let currentMeanQuality: Float = op.rawQualityScores.isEmpty
+            ? 0.0
+            : (op.rawQualityScores.reduce(Float(0), +) / Float(op.rawQualityScores.count))
         let twoFrameFastEligible: Bool = {
             guard op.allowHighConfidenceTwoFrameQuorum,
                   baseQuorum == 3,
                   op.framesEvaluated == 2,
                   op.antiSpoofAllFramesPassed,
                   op.perFrameExplicitLivenessAllPassed,
+                  (frame.twoFrameFastLivenessEligible ?? true),
+                  currentMeanQuality >= minRawQualityScore,
                   !op.hadMultipleFaces,
                   let matchedID,
                   discreteTier == .certain,

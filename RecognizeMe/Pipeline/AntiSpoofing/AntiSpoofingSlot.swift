@@ -384,6 +384,80 @@ nonisolated final class AntiSpoofingEvaluator: Sendable {
         )
     }
 
+    /// Shared temporal consistency and static-replay analyzer used identically by both the
+    /// side-effect-free 2-frame preflight and final `evaluateVerdict`.
+    private func analyzeTemporalMotion(_ frames: [FrameSample]) -> (minPairCosine: Float, temporalConsistent: Bool, staticReplay: Bool) {
+        let count = frames.count
+        var minPairCosine: Float = 1.0
+        var maxLandmarkShift: Double = 0.0
+        var hasLandmarkPairs = false
+
+        if count >= 2 {
+            for i in 1..<count {
+                let prev = frames[i - 1]
+                let curr = frames[i]
+                let cos = FacePrintVectorMath.cosineSimilarity(prev.embedding, curr.embedding)
+                if cos < minPairCosine { minPairCosine = cos }
+
+                if let prevLM = prev.landmarks, let currLM = curr.landmarks {
+                    hasLandmarkPairs = true
+                    let shifts = zip(prevLM.asArray, currLM.asArray).map { a, b in
+                        hypot(Double(a.x - b.x), Double(a.y - b.y))
+                    }
+                    if !shifts.isEmpty {
+                        let meanShift = shifts.reduce(0.0, +) / Double(shifts.count)
+                        if meanShift > maxLandmarkShift {
+                            maxLandmarkShift = meanShift
+                        }
+                    }
+                }
+            }
+        }
+
+        let temporalConsistent = (count < 2) || (minPairCosine >= config.minTemporalIdentityConsistency)
+        let staticReplay: Bool
+        if count >= 2 {
+            let embeddingsFrozen = (minPairCosine >= config.maxStaticIdenticalCosine)
+            let landmarksFrozen = !hasLandmarkPairs || (maxLandmarkShift < config.minLandmarkMicroMotionPixels)
+            staticReplay = embeddingsFrozen && landmarksFrozen
+        } else {
+            staticReplay = false
+        }
+        return (minPairCosine, temporalConsistent, staticReplay)
+    }
+
+    /// Pure read-only, zero-audit-log preflight checking whether the current 2 collected frames
+    /// already satisfy every `evaluateVerdict(minFramesRequired: 2, requireAllFramesAboveThreshold: true)`
+    /// requirement (temporal consistency, non-frozen micro-motion `!staticReplay`, and every frame
+    /// `log_cosine >= τ`). Returning `false` lets callers fall through to frame 3 seamlessly instead
+    /// of terminating early on a stationary 30 fps frame pair.
+    func canSatisfyTwoFrameFastVerdict() -> Bool {
+        guard modelProvider?.isAvailable == true else { return false }
+        let snapshot = state.withLock { s in
+            (
+                frames: s.frames,
+                logCosineScores: s.modelLogCosineScores,
+                hasModelFailure: s.hasModelFailure
+            )
+        }
+        guard !snapshot.hasModelFailure,
+              snapshot.frames.count == 2,
+              snapshot.logCosineScores.count == 2 else {
+            return false
+        }
+        let motion = analyzeTemporalMotion(snapshot.frames)
+        guard motion.temporalConsistent, !motion.staticReplay else {
+            return false
+        }
+        let threshold = config.scoreThreshold
+        guard let medianLogCosine = Self.computeMedian(snapshot.logCosineScores),
+              medianLogCosine.isFinite,
+              medianLogCosine >= threshold else {
+            return false
+        }
+        return snapshot.logCosineScores.allSatisfy { $0.isFinite && $0 >= threshold }
+    }
+
     /// Evaluates the collected multi-frame sequence using BOTH:
     ///   1. Fail-closed neural PAD session verdict: `median(log_cosine) >= τ` (`0.5300`), and when
     ///      `requireAllFramesAboveThreshold` is `true` (used for the 2-frame high-confidence fast
@@ -458,42 +532,10 @@ nonisolated final class AntiSpoofingEvaluator: Sendable {
         }
 
         // 1. Co-enforced temporal identity consistency + frozen identical-frame replay AND-gate.
-        var minPairCosine: Float = 1.0
-        var maxLandmarkShift: Double = 0.0
-        var hasLandmarkPairs = false
-
-        if count >= 2 {
-            for i in 1..<count {
-                let prev = snapshot.frames[i - 1]
-                let curr = snapshot.frames[i]
-                let cos = FacePrintVectorMath.cosineSimilarity(prev.embedding, curr.embedding)
-                if cos < minPairCosine { minPairCosine = cos }
-
-                if let prevLM = prev.landmarks, let currLM = curr.landmarks {
-                    hasLandmarkPairs = true
-                    let shifts = zip(prevLM.asArray, currLM.asArray).map { a, b in
-                        hypot(Double(a.x - b.x), Double(a.y - b.y))
-                    }
-                    if !shifts.isEmpty {
-                        let meanShift = shifts.reduce(0.0, +) / Double(shifts.count)
-                        if meanShift > maxLandmarkShift {
-                            maxLandmarkShift = meanShift
-                        }
-                    }
-                }
-            }
-        }
-
-        let temporalConsistent = (count < 2) || (minPairCosine >= config.minTemporalIdentityConsistency)
-
-        let staticReplay: Bool
-        if count >= 2 {
-            let embeddingsFrozen = (minPairCosine >= config.maxStaticIdenticalCosine)
-            let landmarksFrozen = !hasLandmarkPairs || (maxLandmarkShift < config.minLandmarkMicroMotionPixels)
-            staticReplay = embeddingsFrozen && landmarksFrozen
-        } else {
-            staticReplay = false
-        }
+        let motion = analyzeTemporalMotion(snapshot.frames)
+        let minPairCosine = motion.minPairCosine
+        let temporalConsistent = motion.temporalConsistent
+        let staticReplay = motion.staticReplay
 
         let medianProb = Self.computeMedian(snapshot.logCosineScores)
 

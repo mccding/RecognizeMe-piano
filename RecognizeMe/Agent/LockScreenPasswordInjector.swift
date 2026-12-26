@@ -124,6 +124,9 @@ nonisolated protocol PasswordFocusChecking: Sendable {
     func hasHardwareKeyDownAfter(_ eventMediaTime: CFTimeInterval, toleranceSeconds: CFTimeInterval) -> Bool
     func verifyPasswordFieldFocus(requireEmptyField: Bool) -> PasswordFocusCheckResult
     func verifyPasswordFieldFocus(requireEmptyField: Bool, maxAllowedExistingCharacters: Int) -> PasswordFocusCheckResult
+    /// Attempts to move AX focus onto an enabled `AXSecureTextField` inside a verified
+    /// `com.apple.loginwindow` process when focus rests on a non-input lock-screen shell control.
+    func tryFocusTrustedLoginWindowSecureTextField() -> Bool
     /// Fast focus-continuity check during character-by-character typing (defaults to full check).
     func verifyFocusContinuity() -> PasswordFocusCheckResult
     /// Mandatory live focus verification executed immediately before posting Return.
@@ -157,6 +160,10 @@ nonisolated extension PasswordFocusChecking {
 
     func verifyPasswordFieldFocus(requireEmptyField: Bool, maxAllowedExistingCharacters: Int) -> PasswordFocusCheckResult {
         verifyPasswordFieldFocus(requireEmptyField: requireEmptyField)
+    }
+
+    func tryFocusTrustedLoginWindowSecureTextField() -> Bool {
+        false
     }
 
     func verifyFocusContinuity() -> PasswordFocusCheckResult {
@@ -376,6 +383,113 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
         return .focusedSecureField(ownerPID: ownerPID)
     }
 
+    /// Zero-flicker bounded BFS focus recovery (`maxDepth = 8`, `maxVisited = 128`) strictly scoped
+    /// to a verified `com.apple.loginwindow` process whose current focus rests on a shell control
+    /// (e.g. `AXWindow` or `AXButton` after trackpad/mouse wake). Never touches non-loginwindow PIDs
+    /// or other text inputs, and never posts synthetic characters.
+    func tryFocusTrustedLoginWindowSecureTextField() -> Bool {
+        guard permitsLockScreenControl() else {
+            return false
+        }
+        if requireLockedSession && !isSessionLockedProvider() {
+            return false
+        }
+        if focusedSecureFieldOverrideForTesting != nil {
+            return false
+        }
+        guard let focusedElement = Self.copyCurrentFocusedElement().0 else {
+            return false
+        }
+
+        var ownerPID: pid_t = 0
+        AXUIElementGetPid(focusedElement, &ownerPID)
+        guard !allowSelfProcessForTesting,
+              ownerPID != getpid(),
+              Self.isTrustedLoginWindowProcess(pid: ownerPID) else {
+            return false
+        }
+
+        let shellRoles: Set<String> = [
+            "AXWindow",
+            "AXButton",
+            "AXGroup",
+            "AXScrollArea",
+            "AXStaticText",
+            "AXImage",
+            "AXApplication",
+        ]
+        if let role = Self.copyStringAttribute(kAXRoleAttribute as CFString, from: focusedElement),
+           !shellRoles.contains(role) {
+            return false
+        }
+
+        let appElement = AXUIElementCreateApplication(ownerPID)
+        AXUIElementSetMessagingTimeout(appElement, Self.axMessagingTimeoutSeconds)
+
+        var queue: [(element: AXUIElement, depth: Int)] = []
+        queue.reserveCapacity(32)
+        for rootAttr in [
+            kAXFocusedWindowAttribute as CFString,
+            kAXMainWindowAttribute as CFString,
+            kAXWindowsAttribute as CFString,
+        ] {
+            for root in Self.copyAXElementsAttribute(rootAttr, from: appElement) {
+                queue.append((element: root, depth: 0))
+            }
+        }
+        if queue.isEmpty {
+            queue.append((element: focusedElement, depth: 0))
+        }
+
+        let maxDepth = 8
+        let maxVisited = 128
+        var visited: [AXUIElement] = []
+        visited.reserveCapacity(32)
+        var head = 0
+
+        while head < queue.count && visited.count < maxVisited {
+            let current = queue[head]
+            head += 1
+            if visited.contains(where: { CFEqual($0, current.element) }) {
+                continue
+            }
+            visited.append(current.element)
+
+            let elRole = Self.copyStringAttribute(kAXRoleAttribute as CFString, from: current.element)
+            let elSubrole = Self.copyStringAttribute(kAXSubroleAttribute as CFString, from: current.element)
+            let isSecureField = (elSubrole == (kAXSecureTextFieldSubrole as String))
+                || (elRole == (kAXSecureTextFieldSubrole as String))
+            if isSecureField {
+                let isDisabled = Self.copyBoolAttribute(kAXEnabledAttribute as CFString, from: current.element) == false
+                if !isDisabled {
+                    let firstSet = AXUIElementSetAttributeValue(
+                        current.element,
+                        kAXFocusedAttribute as CFString,
+                        kCFBooleanTrue
+                    )
+                    if firstSet != .success {
+                        _ = AXUIElementPerformAction(current.element, kAXPressAction as CFString)
+                        _ = AXUIElementSetAttributeValue(
+                            current.element,
+                            kAXFocusedAttribute as CFString,
+                            kCFBooleanTrue
+                        )
+                    }
+                    clearCachedFocus()
+                    return true
+                }
+            }
+
+            if current.depth < maxDepth {
+                let children = Self.copyAXElementsAttribute(kAXChildrenAttribute as CFString, from: current.element)
+                for child in children where visited.count < maxVisited {
+                    queue.append((element: child, depth: current.depth + 1))
+                }
+            }
+        }
+        return false
+    }
+
     /// Fast continuity check between consecutive characters: always verifies lock-screen control
     /// and locked session immediately, and reuses the cached verified `AXSecureTextField` within
     /// `focusContinuityCacheTTLSeconds` (50 ms) to avoid blocking cross-process AX IPC per character.
@@ -550,6 +664,30 @@ nonisolated final class SystemPasswordFocusChecker: PasswordFocusChecking, Senda
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else { return nil }
         return (value as? NSNumber)?.intValue
+    }
+
+    private static func copyAXElementsAttribute(_ attribute: CFString, from element: AXUIElement) -> [AXUIElement] {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success,
+              let value else {
+            return []
+        }
+        if CFGetTypeID(value) == AXUIElementGetTypeID() {
+            let el = unsafeDowncast(value, to: AXUIElement.self)
+            AXUIElementSetMessagingTimeout(el, axMessagingTimeoutSeconds)
+            return [el]
+        }
+        if let array = value as? [AnyObject] {
+            var elements: [AXUIElement] = []
+            elements.reserveCapacity(array.count)
+            for item in array where CFGetTypeID(item) == AXUIElementGetTypeID() {
+                let el = unsafeDowncast(item, to: AXUIElement.self)
+                AXUIElementSetMessagingTimeout(el, axMessagingTimeoutSeconds)
+                elements.append(el)
+            }
+            return elements
+        }
+        return []
     }
 }
 
@@ -838,8 +976,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
             }
             return .focusedSecureField(ownerPID: 0)
         }
-        let result = focusChecker.verifyPasswordFieldFocus(
-            requireEmptyField: true,
+        let result = verifyFocusWithTrustedLoginWindowRecovery(
             maxAllowedExistingCharacters: maxAllowedExistingCharacters
         )
         if allowPendingLockUI,
@@ -849,6 +986,49 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
             return .focusedSecureField(ownerPID: 0)
         }
         return result
+    }
+
+    /// Bounded (`<= 60 ms`) focus recovery shared by `preflightFocusCheck` and Step 4c.
+    /// If `verifyPasswordFieldFocus` reports `.focusedElementNotSecureTextField` on a trusted
+    /// `com.apple.loginwindow` shell control (e.g. `AXWindow`/`AXButton` after trackpad/mouse wake),
+    /// attempts zero-flicker AX focus first, then at most one non-character wake Shift + AX focus retry.
+    /// Immediately returns without delay or wakeShift when `tryFocusTrustedLoginWindowSecureTextField()`
+    /// returns `false` (mocks, non-loginwindow PIDs, or non-shell controls).
+    private func verifyFocusWithTrustedLoginWindowRecovery(
+        maxAllowedExistingCharacters: Int
+    ) -> PasswordFocusCheckResult {
+        var result = focusChecker.verifyPasswordFieldFocus(
+            requireEmptyField: true,
+            maxAllowedExistingCharacters: maxAllowedExistingCharacters
+        )
+        guard case .notFocused(.focusedElementNotSecureTextField, _) = result else {
+            return result
+        }
+
+        // Attempt 1 (< 2 ms zero-flicker AX focus).
+        guard focusChecker.tryFocusTrustedLoginWindowSecureTextField() else {
+            return result
+        }
+        Self.sleepNanoseconds(20_000_000)
+        result = focusChecker.verifyPasswordFieldFocus(
+            requireEmptyField: true,
+            maxAllowedExistingCharacters: maxAllowedExistingCharacters
+        )
+        guard case .notFocused(.focusedElementNotSecureTextField, _) = result else {
+            return result
+        }
+
+        // Attempt 2 (total sleep budget: 20 + 20 + 15 = 55 ms <= 60 ms).
+        _ = eventPoster.postScreenSaverWakeShift()
+        Self.sleepNanoseconds(20_000_000)
+        guard focusChecker.tryFocusTrustedLoginWindowSecureTextField() else {
+            return result
+        }
+        Self.sleepNanoseconds(15_000_000)
+        return focusChecker.verifyPasswordFieldFocus(
+            requireEmptyField: true,
+            maxAllowedExistingCharacters: maxAllowedExistingCharacters
+        )
     }
 
     /// Verifies the single-use `UnlockAuthorizationReceipt` against `adjudicator`, ensures the Lock UI
@@ -1006,8 +1186,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
         //     `.noFocusedElement` while handing focus onto its `AXSecureTextField`; wait boundedly without
         //     ever relaxing trusted-owner, empty-field, or manual-typing invariants.
         let maxAllowedExistingCharacters = (intentTriggerKeyDownAt != nil || isWakePassthrough) ? 1 : 0
-        var focusCheckResult = focusChecker.verifyPasswordFieldFocus(
-            requireEmptyField: true,
+        var focusCheckResult = verifyFocusWithTrustedLoginWindowRecovery(
             maxAllowedExistingCharacters: maxAllowedExistingCharacters
         )
         if case .notFocused(.noFocusedElement, _) = focusCheckResult,
@@ -1030,8 +1209,7 @@ nonisolated final class LockScreenPasswordInjector: Sendable {
                 }
                 Self.sleepNanoseconds(Self.pollIntervalNanoseconds)
                 focusChecker.clearCachedFocus()
-                focusCheckResult = focusChecker.verifyPasswordFieldFocus(
-                    requireEmptyField: true,
+                focusCheckResult = verifyFocusWithTrustedLoginWindowRecovery(
                     maxAllowedExistingCharacters: maxAllowedExistingCharacters
                 )
                 switch focusCheckResult {

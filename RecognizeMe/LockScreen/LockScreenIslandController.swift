@@ -51,8 +51,8 @@ nonisolated struct LockScreenIslandConfiguration: Equatable, Sendable {
     /// Enabled in RecognizeMe production (`LockScreenUnlockAgent`); disabled in automated test/preview harnesses.
     var manageEdgeLightDisplayBrightness: Bool = false
     /// Routes lock-screen Face ID states to `piano-island-faceid` over `~/Library/Caches/PianoIsland/s.sock`
-    /// and suppresses RecognizeMe's built-in lock-screen notch `NSPanel` to prevent double-island overlap.
-    var useExternalPianoIslandIPC: Bool = true
+    /// when an external island server is present; otherwise automatically uses RecognizeMe's built-in island.
+    var useExternalPianoIslandIPC: Bool = PianoIslandIPCClient.isDefaultExternalServerAvailable()
 }
 
 /// Helper target bridging `CADisplayLink` `@objc` selector callbacks into `@MainActor LockScreenIslandController`.

@@ -69,6 +69,25 @@ nonisolated final class PianoIslandIPCClient: @unchecked Sendable {
     private let ipcQueue = DispatchQueue(label: "ryo.RecognizeMe.pianoIslandIPC", qos: .userInteractive)
     private let socketPath: String
 
+    /// Returns `true` when an external Piano Island IPC socket (`~/Library/Caches/PianoIsland/s.sock`)
+    /// is currently present on disk (`S_IFSOCK` inside a `0700` directory owned by the current user).
+    /// Public builds without an external island helper automatically fall back to RecognizeMe's built-in island.
+    static func isDefaultExternalServerAvailable() -> Bool {
+        let sockPath = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Caches/PianoIsland/s.sock")
+            .path
+        let parentPath = URL(fileURLWithPath: sockPath).deletingLastPathComponent().path
+        var dirStat = stat()
+        guard lstat(parentPath, &dirStat) == 0,
+              (dirStat.st_mode & S_IFMT) == S_IFDIR,
+              dirStat.st_uid == geteuid(),
+              (dirStat.st_mode & 0o077) == 0 else {
+            return false
+        }
+        var sockStat = stat()
+        return lstat(sockPath, &sockStat) == 0 && (sockStat.st_mode & S_IFMT) == S_IFSOCK
+    }
+
     init(socketURL: URL? = nil) {
         if let socketURL {
             self.socketPath = socketURL.path

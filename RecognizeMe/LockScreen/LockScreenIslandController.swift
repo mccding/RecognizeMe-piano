@@ -821,7 +821,14 @@ final class LockScreenIslandController {
         if configuration.useExternalPianoIslandIPC {
             cancelLifecycleOnly()
             let gen = lifecycleGeneration
-            setViewModelState(.failure)
+            viewModel.state = .failure
+            stateEnteredMediaTime = CACurrentMediaTime()
+            if terminalFingerprintOnly {
+                pianoIslandIPC.send(state: .lockout, hint: .passcode, coalesceSameState: false)
+            } else {
+                pianoIslandIPC.send(state: .failed, hint: .retry, coalesceSameState: false)
+            }
+            hasEmittedActiveIPCSession = false
             viewModel.shakeNonce &+= 1
             soundFeedback.playFailureSound()
             if terminalFingerprintOnly {
@@ -836,7 +843,7 @@ final class LockScreenIslandController {
                           let self,
                           self.lifecycleGeneration == gen,
                           self.viewModel.state == .failure else { return }
-                    // Silently transition to `.yielded` without emitting a duplicate `.lockout` after `.failed`.
+                    // Silently transition to `.yielded` without emitting a duplicate `.lockout`.
                     self.viewModel.state = .yielded
                     self.stateEnteredMediaTime = CACurrentMediaTime()
                 }

@@ -226,8 +226,8 @@ nonisolated struct RecognizeMeSettings: Codable, Equatable, Sendable {
     var unlockDistance: UnlockDistancePreset = .normal
     /// Enables self-drawn Lock-Screen Edge Light illumination in low-light environments (default `true`).
     var edgeLightEnabled: Bool = true
-    /// Maximum consecutive non-matching attempts before lockout & yield (`1...10`, default `5`).
-    var maxFailedAttempts: Int = 5
+    /// Maximum consecutive non-matching attempts before lockout & yield (`1...10`, default `3`).
+    var maxFailedAttempts: Int = 3
     /// Master switch for dynamic observation template evolution (`false` = neither confirmation nor
     /// donation path writes, and no per-attempt RAM update window is opened).
     var templateEvolutionEnabled: Bool = true
@@ -252,7 +252,7 @@ nonisolated struct RecognizeMeSettings: Codable, Equatable, Sendable {
         delayUnlockAfterLock: Bool = true,
         unlockDistance: UnlockDistancePreset = .normal,
         edgeLightEnabled: Bool = true,
-        maxFailedAttempts: Int = 5,
+        maxFailedAttempts: Int = 3,
         templateEvolutionEnabled: Bool = true,
         reauthTimeoutSeconds: TimeInterval = 0.0,
         receivePrereleaseUpdates: Bool = false,
@@ -290,7 +290,7 @@ nonisolated struct RecognizeMeSettings: Codable, Equatable, Sendable {
             unlockDistance = .normal
         }
         edgeLightEnabled = try c.decodeIfPresent(Bool.self, forKey: .edgeLightEnabled) ?? true
-        maxFailedAttempts = try c.decodeIfPresent(Int.self, forKey: .maxFailedAttempts) ?? 5
+        maxFailedAttempts = try c.decodeIfPresent(Int.self, forKey: .maxFailedAttempts) ?? 3
         templateEvolutionEnabled = try c.decodeIfPresent(Bool.self, forKey: .templateEvolutionEnabled) ?? true
         reauthTimeoutSeconds = try c.decodeIfPresent(TimeInterval.self, forKey: .reauthTimeoutSeconds) ?? 0.0
         // Fault-tolerant decode: an invalid value type (e.g. `"true"` or `1`) falls back to `false`

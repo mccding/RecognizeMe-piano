@@ -50,8 +50,8 @@ nonisolated struct LockScreenUnlockAgentConfiguration: Equatable, Sendable {
     var muteAudio: Bool? = nil
 
     /// Max failed face-mismatch attempts per lock-screen wake before yielding to password box
-    /// (aligned with `UnlockAdjudicator.maxConsecutiveFailures = 5`).
-    var maxFailedAttempts: Int = 5
+    /// (default `3`, matching Face ID retry cadence).
+    var maxFailedAttempts: Int = 3
     /// Optional reauthentication timeout in seconds since the last manual Touch ID / password unlock (`0` = disabled).
     var reauthTimeoutSeconds: TimeInterval = 0.0
     /// Horizontal shake settling wait (~1.11 s) matching `LAUIShakeAnimationBuilder.analyticalSettlingDuration()`.
@@ -2298,7 +2298,7 @@ final class LockScreenUnlockAgent {
         emittedAuthFramesInCurrentAttempt = 0
         isCloseFaceEngaged = false
         lastFaceDisengagedMediaTime = -.infinity
-        if !preserveCarouselVisual {
+        if !preserveCarouselVisual || islandController.configuration.useExternalPianoIslandIPC {
             phase = .authenticating
             islandController.transition(to: .authenticating)
         }

@@ -3,8 +3,8 @@
 //  NotchScreenGeometry.swift
 //  RecognizeMe
 //
-//  Computes centered frosted modal sheet geometry (440x380 pt, r = 24 pt) matching
-//  the native macOS Face ID enrollment dialog layout.
+//  Computes centered pure-black Face ID enrollment modal geometry (440x480 pt, r = 24 pt)
+//  matching the classic Face ID setup layout (FaceID-Classic-Source.md §04).
 //
 
 import AppKit
@@ -47,18 +47,19 @@ struct NotchPanelMetrics: Equatable, Sendable {
         let screenFrame = targetScreen?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
 
         let expandedBodyWidth: CGFloat = 440.0
-        let expandedHeight: CGFloat = 380.0
+        let expandedHeight: CGFloat = 480.0
         let expandedEarRadius: CGFloat = 0.0
         let expandedBottomCornerRadius: CGFloat = 24.0
 
-        // 48-tick ring has radius ~84 pt (outer ~180 pt); circular preview nests cleanly inside.
-        let previewSize: CGFloat = 188.0
-        let previewCornerRadius: CGFloat = 94.0
-        let topCameraClearance: CGFloat = 34.0
-        let guidanceAreaHeight: CGFloat = 86.0
+        // 72-tick radial wave ring has base radius 108 pt (outer pulse ~256 pt dia);
+        // circular live camera window (206 pt dia) nests cleanly inside.
+        let previewSize: CGFloat = 264.0
+        let previewCornerRadius: CGFloat = 103.0
+        let topCameraClearance: CGFloat = 24.0
+        let guidanceAreaHeight: CGFloat = 64.0
 
-        let shadowHorizontalPadding: CGFloat = 34.0
-        let shadowBottomPadding: CGFloat = 34.0
+        let shadowHorizontalPadding: CGFloat = 28.0
+        let shadowBottomPadding: CGFloat = 28.0
 
         let windowWidth = expandedBodyWidth + shadowHorizontalPadding * 2.0
         let windowHeight = expandedHeight + shadowBottomPadding * 2.0

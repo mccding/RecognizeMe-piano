@@ -24,8 +24,6 @@ struct NotchCaptureView: View {
 
     @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
 
-    private static let appleBlue = Color(red: 0.039, green: 0.518, blue: 1.0) // #0A84FF
-
     var body: some View {
         let metrics = coordinator.notchMetrics
         let expanded = coordinator.isNotchExpanded
@@ -44,129 +42,176 @@ struct NotchCaptureView: View {
         )
 
         let isIntroMode = coordinator.isAwaitingSheetStart && coordinator.phase != .saved
-        let shouldBlurPreview = (coordinator.phase == .saved)
-        let cameraCircleDiameter: CGFloat = 148.0
+        let isCompletedMode = (coordinator.phase == .saved)
+        let isAligned = (coordinator.ringStage == .segmented
+            || coordinator.ringStage == .connected
+            || coordinator.ringStage == .contracted
+            || coordinator.fillState.filledCount > 0)
+        let isSavingWave = (coordinator.phase == .saving
+            || coordinator.ringStage == .connected
+            || coordinator.fillState.isAllFilled)
+        let cameraCircleDiameter: CGFloat = 204.0
 
-        // Centered 440x380 pt adaptive frosted glass Face ID enrollment sheet (r = 24 pt).
+        // Centered pure-black #000000 continuous rounded-rectangle Face ID setup sheet (440x480 pt, r = 24 pt).
         ZStack(alignment: .center) {
             panelShape
-                .fill(.regularMaterial)
+                .fill(Color.black)
                 .overlay(
                     panelShape
-                        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.9)
+                        .strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75)
                 )
                 .shadow(
-                    color: Color.black.opacity(expanded ? 0.36 : 0.0),
-                    radius: 26,
+                    color: Color.black.opacity(expanded ? 0.45 : 0.0),
+                    radius: 22,
                     x: 0,
-                    y: 12
+                    y: 10
                 )
 
-            VStack(spacing: 0) {
-                Spacer(minLength: 22)
-
-                // 1. 48-tick radial ring (radius 84 pt) with blue Face ID icon (intro) or circular live camera (scanning).
-                ZStack {
-                    if !isIntroMode {
-                        let showingLiveVideo = (coordinator.previewLayer != nil && coordinator.hasLiveCameraFrame)
-
-                        ZStack {
-                            if !showingLiveVideo {
-                                WarmupPreviewBackdrop(isBlurred: shouldBlurPreview)
-                            }
-
-                            if let previewLayer = coordinator.previewLayer {
-                                VideoPreviewHostView(
-                                    previewLayer: previewLayer,
-                                    followDriver: coordinator.previewFollowDriver,
-                                    zoomScale: 1.0,
-                                    cornerRadius: cameraCircleDiameter * 0.5,
-                                    reduceMotion: accessibilityReduceMotion,
-                                    isBlurred: shouldBlurPreview
-                                )
-                                .opacity(coordinator.hasLiveCameraFrame ? 1.0 : 0.0)
-                                .animation(.easeOut(duration: 0.22), value: coordinator.hasLiveCameraFrame)
-                            }
-                        }
-                        .frame(width: cameraCircleDiameter, height: cameraCircleDiameter)
-                        .clipShape(Circle())
-                        .transition(.opacity.combined(with: .scale(scale: 0.90)))
-                    }
-
-                    CaptureOverlayStageView(
-                        stage: coordinator.ringStage,
-                        fillState: coordinator.fillState,
-                        showCheckmark: coordinator.showCheckmark,
-                        cutoutDiameter: 168.0,
-                        isPreviewBlurred: shouldBlurPreview,
-                        isIntroMode: isIntroMode
-                    )
-                }
-                .frame(width: metrics.previewSize, height: metrics.previewSize)
-
-                Spacer(minLength: 12)
-
-                // 2. Centered title + concise 3-line instruction caption.
+            ZStack(alignment: .topLeading) {
                 if isIntroMode {
-                    VStack(spacing: 7) {
+                    // Stage 1: Intro (§04 `intro`)
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 56)
+
+                        ClassicFaceIDIntroGlyphView(
+                            size: 98.0,
+                            reduceMotion: accessibilityReduceMotion
+                        )
+
+                        Spacer(minLength: 28)
+
                         Text(L10n.string("enroll.sheet.introTitle", localeOverride: language))
-                            .font(.system(size: 16.5, weight: .bold))
-                            .foregroundStyle(.primary)
+                            .font(.system(size: 24.0, weight: .semibold))
+                            .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
+
+                        Spacer().frame(height: 14)
 
                         Text(L10n.string("enroll.sheet.introMessage", localeOverride: language))
-                            .font(.system(size: 12.0, weight: .regular))
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 14.0, weight: .regular))
+                            .foregroundStyle(ClassicFaceIDPalette.bodySecondary)
                             .multilineTextAlignment(.center)
-                            .lineSpacing(2.0)
+                            .lineSpacing(4.0)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: 348)
+                            .frame(maxWidth: 368)
+
+                        Spacer(minLength: 24)
+
+                        ClassicPrimaryActionButton(
+                            title: L10n.string("enroll.sheet.startButton", localeOverride: language)
+                        ) {
+                            withAnimation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.28)) {
+                                coordinator.confirmSheetStart()
+                            }
+                        }
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 28)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(.opacity)
+                } else if isCompletedMode {
+                    // Stage 3: Completion (§04 `finish`)
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 64)
+
+                        ClassicCompletionCheckmarkView(
+                            diameter: 118.0,
+                            reduceMotion: accessibilityReduceMotion
+                        )
+
+                        Spacer(minLength: 30)
+
+                        Text(L10n.string("enroll.sheet.completedTitle", localeOverride: language))
+                            .font(.system(size: 24.0, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+
+                        Spacer(minLength: 28)
+
+                        ClassicPrimaryActionButton(
+                            title: L10n.string("enroll.complete.doneButton", localeOverride: language)
+                        ) {
+                            coordinator.dismissCompletedSheet()
+                        }
+                        .padding(.horizontal, 32)
+                        .padding(.bottom, 28)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)
                 } else {
-                    NotchGuidanceTextView(
-                        content: coordinator.resolvedGuidance(language: language)
-                    )
-                    .frame(maxWidth: 348, minHeight: 54)
+                    // Stage 2: Live camera scanning (§04 `capture` + real PianoCamera preview)
+                    VStack(spacing: 0) {
+                        Spacer().frame(height: 44)
+
+                        NotchGuidanceTextView(
+                            content: coordinator.resolvedGuidance(language: language)
+                        )
+                        .frame(maxWidth: 376, minHeight: 58, maxHeight: 68)
+                        .padding(.horizontal, 28)
+
+                        Spacer(minLength: 8)
+
+                        ZStack {
+                            let showingLiveVideo = (coordinator.previewLayer != nil && coordinator.hasLiveCameraFrame)
+
+                            ZStack {
+                                if !showingLiveVideo {
+                                    WarmupPreviewBackdrop(isBlurred: false)
+                                }
+
+                                if let previewLayer = coordinator.previewLayer {
+                                    VideoPreviewHostView(
+                                        previewLayer: previewLayer,
+                                        followDriver: coordinator.previewFollowDriver,
+                                        zoomScale: 1.0,
+                                        cornerRadius: cameraCircleDiameter * 0.5,
+                                        reduceMotion: accessibilityReduceMotion,
+                                        isBlurred: false
+                                    )
+                                    .opacity(coordinator.hasLiveCameraFrame ? 1.0 : 0.0)
+                                    .animation(.easeOut(duration: 0.22), value: coordinator.hasLiveCameraFrame)
+                                }
+                            }
+                            .frame(width: cameraCircleDiameter, height: cameraCircleDiameter)
+                            .clipShape(Circle())
+
+                            ClassicCornerReticleView(
+                                radius: 108.0,
+                                isAligned: isAligned,
+                                reduceMotion: accessibilityReduceMotion
+                            )
+
+                            ClassicSeventyTwoTickRingView(
+                                fillState: coordinator.fillState,
+                                isAligned: isAligned,
+                                isSavingWave: isSavingWave,
+                                baseRadius: 109.0,
+                                reduceMotion: accessibilityReduceMotion
+                            )
+                        }
+                        .frame(width: metrics.previewSize, height: metrics.previewSize)
+
+                        Spacer(minLength: 26)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .transition(.opacity)
                 }
 
-                Spacer(minLength: 14)
-
-                // 3. Bottom capsule buttons: gray "Cancel" + blue "Start" (intro) or single "Cancel" (scanning).
-                if coordinator.phase != .saved && !coordinator.isCancellingCapture {
-                    HStack(spacing: 12) {
-                        Button {
-                            coordinator.cancelCapture(source: "sheet_cancel_button")
-                        } label: {
-                            Text(L10n.string("pane.dialog.cancelButton", localeOverride: language))
-                                .font(.system(size: 13, weight: .medium))
-                                .frame(minWidth: 96, minHeight: 28)
-                        }
-                        .buttonStyle(.bordered)
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.large)
-
-                        if isIntroMode {
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.28)) {
-                                    coordinator.confirmSheetStart()
-                                }
-                            } label: {
-                                Text(L10n.string("enroll.sheet.startButton", localeOverride: language))
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .frame(minWidth: 96, minHeight: 28)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .buttonBorderShape(.capsule)
-                            .tint(Self.appleBlue)
-                            .controlSize(.large)
-                        }
+                // Top-left blue "Cancel" text button (§04 `label('取消', 53, 74, 19, 400, '#2896ff')`)
+                if !isCompletedMode && !coordinator.isCancellingCapture {
+                    Button {
+                        coordinator.cancelCapture(source: "sheet_cancel_button")
+                    } label: {
+                        Text(L10n.string("pane.dialog.cancelButton", localeOverride: language))
+                            .font(.system(size: 14.5, weight: .regular))
+                            .foregroundStyle(ClassicFaceIDPalette.cancelBlue)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
                     }
-                    .padding(.bottom, 20)
-                } else {
-                    Spacer()
-                        .frame(height: 48)
+                    .buttonStyle(.plain)
+                    .padding(.top, 14)
+                    .padding(.leading, 14)
                 }
             }
             .frame(width: metrics.expandedBodyWidth, height: metrics.expandedHeight, alignment: .center)
@@ -191,7 +236,42 @@ struct NotchCaptureView: View {
                 : .easeIn(duration: 0.14),
             value: contentVisible
         )
-        .animation(.easeInOut(duration: 0.26), value: isIntroMode)
+        .animation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.28), value: isIntroMode)
+        .animation(accessibilityReduceMotion ? nil : .easeInOut(duration: 0.30), value: isCompletedMode)
+    }
+}
+
+// MARK: - Full-Width Apple Blue Action Button (ported from §04 `action`)
+
+private struct ClassicPrimaryActionButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 15.0, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: 44.0)
+                .contentShape(RoundedRectangle(cornerRadius: 14.0, style: .continuous))
+        }
+        .buttonStyle(ClassicPrimaryButtonStyle())
+    }
+}
+
+private struct ClassicPrimaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(
+                RoundedRectangle(cornerRadius: 14.0, style: .continuous)
+                    .fill(
+                        configuration.isPressed
+                            ? Color(red: 0x08 / 255.0, green: 0x6E / 255.0, blue: 0xD1 / 255.0)
+                            : ClassicFaceIDPalette.appleBlue
+                    )
+            )
+            .scaleEffect(configuration.isPressed ? 0.962 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -587,11 +667,11 @@ private struct NotchGuidanceTextView: View {
     let content: GuidanceDisplayContent
 
     var body: some View {
-        VStack(alignment: .center, spacing: 3) {
+        VStack(alignment: .center, spacing: 5) {
             if let title = content.title {
                 Text(title)
-                    .font(.system(size: 14.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 19.0, weight: .semibold))
+                    .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -600,10 +680,10 @@ private struct NotchGuidanceTextView: View {
             if let subtitle = content.subtitle {
                 Text(subtitle)
                     .font(.system(
-                        size: content.title == nil ? 13.5 : 12.0,
+                        size: content.title == nil ? 16.0 : 13.5,
                         weight: content.title == nil ? .medium : .regular
                     ))
-                    .foregroundStyle(content.title == nil ? .primary : .secondary)
+                    .foregroundStyle(content.title == nil ? .white : ClassicFaceIDPalette.captionSoft)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -616,32 +696,22 @@ private struct NotchGuidanceTextView: View {
     }
 }
 
-// MARK: - Warm-up Preview Backdrop (shown only before the first live camera frame arrives)
+// MARK: - Warm-up Preview Backdrop (§04 deep blue-black radial gradient, zero white/gray flash)
 
 private struct WarmupPreviewBackdrop: View {
     let isBlurred: Bool
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [
-                    Color(red: 0.19, green: 0.19, blue: 0.18),
-                    Color(red: 0.11, green: 0.11, blue: 0.10),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-
-            RadialGradient(
-                colors: [
-                    Color(red: 0.34, green: 0.32, blue: 0.30).opacity(0.22),
-                    Color.clear,
-                ],
-                center: .center,
-                startRadius: 10,
-                endRadius: 150
-            )
-        }
+        RadialGradient(
+            stops: [
+                .init(color: Color(red: 0x16 / 255.0, green: 0x23 / 255.0, blue: 0x37 / 255.0), location: 0.0),
+                .init(color: Color(red: 0x09 / 255.0, green: 0x0E / 255.0, blue: 0x17 / 255.0), location: 0.77),
+                .init(color: Color(red: 0x04 / 255.0, green: 0x05 / 255.0, blue: 0x08 / 255.0), location: 1.0),
+            ],
+            center: .center,
+            startRadius: 0,
+            endRadius: 112
+        )
         .blur(radius: isBlurred ? 11.5 : 0.0)
         .scaleEffect(isBlurred ? 1.07 : 1.0)
         .animation(.easeInOut(duration: 0.44), value: isBlurred)

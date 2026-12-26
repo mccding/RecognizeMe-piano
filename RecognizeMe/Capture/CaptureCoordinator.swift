@@ -171,6 +171,9 @@ final class CaptureCoordinator {
 
     // MARK: - Window Attachment & Guidance Resolution
 
+    private var savedUsedFewerAngles: Bool = false
+    private var isFinishingSavedSheet: Bool = false
+
     func attachHostWindow(_ window: NSWindow?) {
         guard let window else { return }
         self.hostAppWindow = window
@@ -234,6 +237,8 @@ final class CaptureCoordinator {
         currentInstruction = .captureCenter
         showCheckmark = false
         savingStartedAt = nil
+        savedUsedFewerAngles = false
+        isFinishingSavedSheet = false
         externalCameraIdentity = nil
         externalCameraConsentFlow.reset()
 
@@ -416,6 +421,7 @@ final class CaptureCoordinator {
         isNotchContentVisible = false
         isAwaitingSheetStart = false
         isCancellingCapture = false
+        isFinishingSavedSheet = false
         step = .tutorial(page)
     }
 
@@ -440,6 +446,7 @@ final class CaptureCoordinator {
         isNotchContentVisible = false
         isAwaitingSheetStart = false
         isCancellingCapture = false
+        isFinishingSavedSheet = false
         step = .tutorial(.welcome)
     }
 
@@ -570,6 +577,8 @@ final class CaptureCoordinator {
     }
 
     private func beginSavingAndCompletionSequence(runID: UUID) {
+        savedUsedFewerAngles = false
+        isFinishingSavedSheet = false
         if phase != .saving && phase != .saved {
             phase = .saving
             activeFeedback = nil
@@ -583,8 +592,8 @@ final class CaptureCoordinator {
         lifecycleTask = Task { @MainActor [weak self] in
             guard let self else { return }
 
-            // 1. Ensure the 4 blue arcs connect seamlessly into a full-size 360° circle (`.connected`)
-            //    while the camera preview remains sharp under the "Look straight ahead." prompt.
+            // 1. Ensure the 72-tick ring connects smoothly into the full green saving wave
+            //    while the live camera preview remains sharp under the "Look straight ahead." prompt.
             let connectDelay = 0.36
             let elapsed = CFAbsoluteTimeGetCurrent() - startedAt
             if self.ringStage != .connected && self.ringStage != .contracted {
@@ -596,7 +605,7 @@ final class CaptureCoordinator {
                 self.ringStage = .connected
             }
 
-            // 2. Hold the full-size connected blue ring during `.saving` ("Look straight ahead.").
+            // 2. Hold the full green wave briefly during `.saving` ("Look straight ahead.").
             let totalSavingTarget = connectDelay + CaptureConstants.savingHoldDurationSeconds
             let remainingHold = max(0.0, totalSavingTarget - (CFAbsoluteTimeGetCurrent() - startedAt))
             if remainingHold > 0 {
@@ -604,12 +613,10 @@ final class CaptureCoordinator {
             }
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
-            // 3. All enrollment finished -> disable Escape and trigger ALL THREE simultaneously:
-            //    (a) Full-size connected blue ring shrinks smoothly (`212 pt -> 134 pt`, `.contracted`)
-            //    (b) Live camera preview smoothly Gaussian-blurs (`phase = .saved`)
-            //    (c) Liquid Glass StrokedCheckmark draws inside the shrinking ring (`showCheckmark = true`)
+            // 3. Enter `.saved` completion sheet: disable Escape, KEEP mouse events enabled so the
+            //    blue "Done" button is immediately clickable, and auto-dismiss after dwell if untouched.
             self.removeCancelKeyMonitor()
-            self.notchController.setIgnoresMouseEvents(true)
+            self.notchController.setIgnoresMouseEvents(false)
             self.phase = .saved
             self.ringStage = .contracted
             self.showCheckmark = true
@@ -619,11 +626,7 @@ final class CaptureCoordinator {
             try? await Task.sleep(for: .seconds(CaptureConstants.completionDwellDurationSeconds))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
-            self.stopEngine(clearRetainedSamples: true)
-            await self.retractAndHideNotchPanel(runID: runID)
-            guard !Task.isCancelled, self.activeRunID == runID else { return }
-            self.soundPlayer.unloadAll()
-            self.step = .completed(usedFewerAngles: false)
+            await self.finishSavedSheetIfNeeded(runID: runID)
         }
     }
 
@@ -644,6 +647,8 @@ final class CaptureCoordinator {
         currentInstruction = .savingEnrollment
         showCheckmark = false
         isAwaitingSheetStart = false
+        savedUsedFewerAngles = true
+        isFinishingSavedSheet = false
 
         step = .capturing
         presentAndExpandNotchPanel(runID: runID)
@@ -654,21 +659,44 @@ final class CaptureCoordinator {
             try? await Task.sleep(for: .milliseconds(420))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
+            self.notchController.setIgnoresMouseEvents(false)
             self.phase = .saved
             self.ringStage = .contracted
             self.showCheckmark = true
             self.currentInstruction = .enrollmentSaved
             self.soundPlayer.play(.enrollmentCompleted)
 
-            // Hold steadily at the completed contracted ring + checkmark (no further shrinking) before retracting.
             try? await Task.sleep(for: .seconds(CaptureConstants.completionDwellDurationSeconds))
             guard self.activeRunID == runID, !Task.isCancelled else { return }
 
-            await self.retractAndHideNotchPanel(runID: runID)
-            guard !Task.isCancelled, self.activeRunID == runID else { return }
-            self.soundPlayer.unloadAll()
-            self.step = .completed(usedFewerAngles: true)
+            await self.finishSavedSheetIfNeeded(runID: runID)
         }
+    }
+
+    /// Invoked by the blue "Done" button on the `.saved` completion sheet (or by auto-dwell timeout).
+    /// Guarded against re-entrancy and races with the dwell timer.
+    @MainActor
+    func dismissCompletedSheet() {
+        guard step == .capturing, phase == .saved, !isFinishingSavedSheet else { return }
+        let runID = activeRunID
+        lifecycleTask?.cancel()
+        lifecycleTask = Task { @MainActor [weak self] in
+            await self?.finishSavedSheetIfNeeded(runID: runID)
+        }
+    }
+
+    private func finishSavedSheetIfNeeded(runID: UUID) async {
+        guard activeRunID == runID, !isFinishingSavedSheet else { return }
+        isFinishingSavedSheet = true
+        if !savedUsedFewerAngles {
+            stopEngine(clearRetainedSamples: true)
+        }
+        await retractAndHideNotchPanel(runID: runID)
+        guard !Task.isCancelled, activeRunID == runID else { return }
+        soundPlayer.unloadAll()
+        let usedFewer = savedUsedFewerAngles
+        isFinishingSavedSheet = false
+        step = .completed(usedFewerAngles: usedFewer)
     }
 
     private func transitionToCardinalTimeout() {

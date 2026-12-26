@@ -10046,247 +10046,492 @@
         }
       }
     },
+    "enroll.sheet.completedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إعداد بصمة الوجه"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El Face ID ja està configurat"
+          }
+        },
+        "cs": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID je nastaveno"
+          }
+        },
+        "da": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID er nu indstillet"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ist jetzt eingerichtet"
+          }
+        },
+        "el": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Το Face ID έχει ρυθμιστεί"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Is Now Set Up"
+          }
+        },
+        "en-AU": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Is Now Set Up"
+          }
+        },
+        "en-GB": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Is Now Set Up"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID está configurado"
+          }
+        },
+        "es-419": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID ya está configurado"
+          }
+        },
+        "fi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID on nyt asetettu"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID est maintenant configuré"
+          }
+        },
+        "fr-CA": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID est maintenant configuré"
+          }
+        },
+        "he": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID מוגדר כעת"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID अब सेट है"
+          }
+        },
+        "hr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID je sada postavljen"
+          }
+        },
+        "hu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Face ID beállítása kész"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Sekarang Diatur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID è ora configurato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face IDの設定が完了しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 Face ID가 설정되었습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Kini Disediakan"
+          }
+        },
+        "nb": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID er nå konfigurert"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID is nu geconfigureerd"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID zostało skonfigurowane"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Face ID agora está configurado"
+          }
+        },
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Face ID está agora configurado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID este acum configurat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID теперь настроен"
+          }
+        },
+        "sk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID je teraz nastavené"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID je zdaj nastavljen"
+          }
+        },
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID är nu inställt"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตั้งค่า Face ID แล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID Artık Ayarlandı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID тепер налаштовано"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID hiện đã được thiết lập"
+          }
+        },
+        "zh-HK": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID 已設定"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面容 ID 已设置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Face ID 已設定"
+          }
+        }
+      }
+    },
     "enroll.sheet.introMessage": {
       "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "أولًا، ضع وجهك داخل الإطار.\nثم حرّك رأسك ببطء لإكمال الدائرة."
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Primer, col·loca la cara dins del marc.\nDesprés, mou el cap lentament per completar el cercle."
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Nejprve umístěte obličej do rámečku.\nPoté pomalu otáčejte hlavou, abyste dokončili kruh."
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Placer først dit ansigt inden for rammen.\nBevæg derefter hovedet langsomt for at fuldføre cirklen."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Richten Sie Ihr Gesicht gerade zum Bildschirm aus.\nNach „Start“ erscheint die Frontkamera-Vorschau;\ndrehen Sie den Kopf langsam entlang des Rings."
+            "value": "Positioniere zuerst dein Gesicht im Rahmen.\nBewege dann deinen Kopf langsam, um den Kreis zu vervollständigen."
           }
         },
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Πρώτα, τοποθετήστε το πρόσωπό σας μέσα στο πλαίσιο.\nΣτη συνέχεια, κινήστε αργά το κεφάλι σας για να ολοκληρώσετε τον κύκλο."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "First, position your face in the frame.\nThen slowly move your head to complete the circle."
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "First, position your face in the frame.\nThen slowly move your head to complete the circle."
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "First, position your face in the frame.\nThen slowly move your head to complete the circle."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coloca tu rostro frente a la pantalla.\nPulsa Iniciar para abrir la vista previa frontal\ny gira lentamente la cabeza siguiendo el anillo."
+            "value": "Primero, coloca tu cara dentro del recuadro.\nLuego, mueve la cabeza lentamente para completar el círculo."
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Primero, coloca tu cara dentro del marco.\nLuego, mueve la cabeza lentamente para completar el círculo."
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Aseta ensin kasvosi kehyksen sisään.\nKäännä sitten päätäsi hitaasti ympyrän täyttämiseksi."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Placez votre visage face à l’écran.\nCliquez sur Démarrer pour afficher la caméra frontale,\npuis tournez lentement la tête le long de l’anneau."
+            "value": "Placez d’abord votre visage dans le cadre.\nTournez ensuite lentement la tête pour compléter le cercle."
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Placez d’abord votre visage dans le cadre.\nTournez ensuite lentement la tête pour compléter le cercle."
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "תחילה, מקמו את פניכם בתוך המסגרת.\nלאחר מכן, הזיזו את הראש לאט כדי להשלים את העיגול."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "पहले, अपने चेहरे को फ़्रेम में रखें।\nफिर गोला पूरा करने के लिए धीरे-धीरे अपना सिर घुमाएँ।"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Prvo postavite lice unutar okvira.\nZatim polako pomičite glavu kako biste dovršili krug."
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Először helyezze az arcát a keretbe.\nEzután lassan mozgassa a fejét a kör befejezéséhez."
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Pertama, posisikan wajah Anda di dalam bingkai.\nLalu, gerakkan kepala Anda perlahan untuk melengkapi lingkaran."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posiziona il viso di fronte allo schermo.\nFai clic su Inizia per aprire la fotocamera frontale\ne ruota lentamente la testa seguendo l’anello."
+            "value": "Per prima cosa, posiziona il viso nella cornice.\nPoi muovi lentamente la testa per completare il cerchio."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "画面に正面を向け、自然な距離を保ってください。\n「開始」を押すとフロントカメラのプレビューが表示されるので、\nリングに沿ってゆっくり頭を動かして登録します。"
+            "value": "最初に、顔を枠内に収めてください。\n次に、ゆっくりと頭を動かして円を完成させてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "화면 정면을 바라보고 자연스러운 거리를 유지하세요.\n시작을 누르면 전면 카메라 화면이 표시되며,\n링 방향에 따라 고개를 천천히 돌려 등록을 완료하세요."
+            "value": "먼저 얼굴을 프레임 안에 맞추세요.\n그런 다음 천천히 고개를 돌려 원을 완성하세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Mula-mula, letakkan wajah anda dalam bingkai.\nKemudian gerakkan kepala anda perlahan-lahan untuk melengkapkan bulatan."
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Plasser først ansiktet i rammen.\nBeveg deretter hodet sakte for å fullføre sirkelen."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Plaats eerst je gezicht in het kader.\nBeweeg daarna je hoofd langzaam om de cirkel te voltooien."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Najpierw umieść twarz w ramce.\nNastępnie powoli poruszaj głową, aby uzupełnić okrąg."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posicione o rosto de frente para a tela.\nClique em Iniciar para abrir a câmera frontal\ne gire lentamente a cabeça acompanhando o anel."
+            "value": "Primeiro, posicione o rosto na moldura.\nDepois, mova a cabeça lentamente para completar o círculo."
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Posicione o rosto em frente ao ecrã.\nClique em Iniciar para abrir a câmara frontal\ne rode lentamente a cabeça seguindo o anel."
+            "value": "Primeiro, posicione o rosto na moldura.\nDepois, mova a cabeça lentamente para completar o círculo."
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Mai întâi, poziționați-vă fața în cadru.\nApoi mișcați încet capul pentru a completa cercul."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Расположите лицо прямо перед экраном.\nНажмите «Начать», чтобы открыть предпросмотр камеры,\nзатем медленно поворачивайте голову вдоль кольца."
+            "value": "Сначала поместите лицо в рамку.\nЗатем медленно поверните голову, чтобы заполнить круг."
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Najprv umiestnite tvár do rámčeka.\nPotom pomaly pohybujte hlavou, aby ste dokončili kruh."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Najprej postavite obraz v okvir.\nNato počasi premikajte glavo, da dokončate krog."
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Placera först ansiktet inom ramen.\nRör sedan huvudet långsamt för att fullborda cirkeln."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "ขั้นแรก วางใบหน้าของคุณให้อยู่ในกรอบ\nจากนั้นค่อยๆ ขยับศีรษะเพื่อทำให้วงกลมสมบูรณ์"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "İlk olarak yüzünüzü çerçevenin içine yerleştirin.\nArdından daireyi tamamlamak için başınızı yavaşça hareket ettirin."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Спочатку розташуйте обличчя в рамці.\nПотім повільно повертайте голову, щоб завершити коло."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Position your face directly in front of the screen.\nClick Start to open the live front camera preview,\nthen slowly rotate your head following the ring to finish setup."
+            "value": "Đầu tiên, đặt khuôn mặt của bạn vào khung.\nSau đó, từ từ di chuyển đầu để hoàn thành vòng tròn."
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "先正對螢幕，保持自然距離。\n按一下「開始」後將顯示前置相機即時畫面，\n請沿圓環方向緩慢轉動頭部以完成登記。"
+            "value": "首先，將臉部置於取景框內。\n然後，緩慢轉動頭部以完成圓圈。"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先正对屏幕，保持自然距离。\n点击“开始”后将显示前置摄像头实时画面，\n请沿圆环方向缓慢转动头部以完成面容录入。"
+            "value": "首先，将面部置于取景框内。\n然后，缓慢转动头部以完成圆圈。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "先正對螢幕，保持自然距離。\n按一下「開始」後將顯示前置相機即時畫面，\n請沿圓環方向緩慢轉動頭部以完成登記。"
+            "value": "首先，將臉部置於取景框內。\n然後，緩慢轉動頭部以完成圓圈。"
           }
         }
       }
@@ -10297,25 +10542,25 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إعداد بصمة الوجه"
+            "value": "كيفية إعداد بصمة الوجه"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configura Face ID"
+            "value": "Com configurar el Face ID"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nastavit Face ID"
+            "value": "Jak nastavit Face ID"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indstil Face ID"
+            "value": "Sådan indstiller du Face ID"
           }
         },
         "de": {
@@ -10327,211 +10572,211 @@
         "el": {
           "stringUnit": {
             "state": "translated",
-            "value": "Διαμόρφωση Face ID"
+            "value": "Πώς να ρυθμίσετε το Face ID"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set Up Face ID"
+            "value": "How to Set Up Face ID"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set Up Face ID"
+            "value": "How to Set Up Face ID"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set Up Face ID"
+            "value": "How to Set Up Face ID"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurar Face ID"
+            "value": "Cómo configurar Face ID"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set Up Face ID"
+            "value": "Cómo configurar Face ID"
           }
         },
         "fi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ota Face ID käyttöön"
+            "value": "Näin asetat Face ID:n"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurer Face ID"
+            "value": "Comment configurer Face ID"
           }
         },
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set Up Face ID"
+            "value": "Comment configurer Face ID"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "הגדרת Face ID"
+            "value": "כיצד להגדיר את Face ID"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID सेट अप करें"
+            "value": "Face ID कैसे सेट करें"
           }
         },
         "hr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Podesi Face ID"
+            "value": "Kako postaviti Face ID"
           }
         },
         "hu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID beállítása"
+            "value": "A Face ID beállítása"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atur Face ID"
+            "value": "Cara Mengatur Face ID"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configura Face ID"
+            "value": "Come configurare Face ID"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID を設定"
+            "value": "Face IDを設定する方法"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID 설정"
+            "value": "Face ID 설정 방법"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sediakan Face ID"
+            "value": "Cara Menyediakan Face ID"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Konfigurer Face ID"
+            "value": "Slik konfigurerer du Face ID"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configureer Face ID"
+            "value": "Face ID configureren"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skonfiguruj Face ID"
+            "value": "Jak skonfigurować Face ID"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurar Face ID"
+            "value": "Como configurar o Face ID"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurar Face ID"
+            "value": "Como configurar o Face ID"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurați Face ID"
+            "value": "Cum să configurați Face ID"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Настроить Face ID"
+            "value": "Как настроить Face ID"
           }
         },
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nastaviť Face ID"
+            "value": "Ako nastaviť Face ID"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nastavi Face ID"
+            "value": "Kako nastaviti Face ID"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ställ in Face ID"
+            "value": "Så här ställer du in Face ID"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ตั้งค่า Face ID"
+            "value": "วิธีตั้งค่า Face ID"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Face ID’yi Ayarla"
+            "value": "Face ID Nasıl Ayarlanır"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Налаштувати Face ID"
+            "value": "Як налаштувати Face ID"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thiết lập Face ID"
+            "value": "Cách thiết lập Face ID"
           }
         },
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定 Face ID"
+            "value": "如何設定 Face ID"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置面容 ID"
+            "value": "如何设置面容 ID"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定 Face ID"
+            "value": "如何設定 Face ID"
           }
         }
       }
@@ -10542,31 +10787,31 @@
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "بدء"
+            "value": "البدء"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inicia"
+            "value": "Comença"
           }
         },
         "cs": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spustit"
+            "value": "Začít"
           }
         },
         "da": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Kom i gang"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Los geht’s"
           }
         },
         "el": {
@@ -10578,31 +10823,31 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Get Started"
           }
         },
         "en-AU": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Get Started"
           }
         },
         "en-GB": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Get Started"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar"
+            "value": "Empezar"
           }
         },
         "es-419": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Comenzar"
           }
         },
         "fi": {
@@ -10620,13 +10865,13 @@
         "fr-CA": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Démarrer"
           }
         },
         "he": {
           "stringUnit": {
             "state": "translated",
-            "value": "התחל"
+            "value": "התחלה"
           }
         },
         "hi": {
@@ -10662,49 +10907,49 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始"
+            "value": "始める"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시작"
+            "value": "시작하기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mula"
+            "value": "Mulakan"
           }
         },
         "nb": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Kom i gang"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start"
+            "value": "Aan de slag"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rozpocznij"
+            "value": "Zacznij"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar"
+            "value": "Começar"
           }
         },
         "pt-PT": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iniciar"
+            "value": "Começar"
           }
         },
         "ro": {
@@ -10722,7 +10967,7 @@
         "sk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spustiť"
+            "value": "Začať"
           }
         },
         "sl": {
@@ -10734,19 +10979,19 @@
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Starta"
+            "value": "Kom igång"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "เริ่ม"
+            "value": "เริ่มต้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başlat"
+            "value": "Başla"
           }
         },
         "uk": {
@@ -10764,19 +11009,19 @@
         "zh-HK": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始"
+            "value": "開始使用"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始"
+            "value": "开始使用"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "開始"
+            "value": "開始使用"
           }
         }
       }

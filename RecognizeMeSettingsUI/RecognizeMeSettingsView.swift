@@ -315,6 +315,18 @@ private struct FaceEnrollmentSectionView: View {
 
             Section {
                 Toggle(L10n.string("pane.face.unlockToggle"), isOn: $model.agentEnabledSetting)
+            } footer: {
+                HStack(spacing: 4) {
+                    Text("Xiaomi Pad 8 Pro · by mccding")
+                    Text("·")
+                    if let url = URL(string: "https://github.com/mccding/Snapdragon8Elite-Hackintosh") {
+                        Link("Snapdragon8Elite-Hackintosh", destination: url)
+                    } else {
+                        Text("Snapdragon8Elite-Hackintosh")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
         }
     }
